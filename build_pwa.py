@@ -151,7 +151,7 @@ shutil.copy2(engine/'folio-heic/libheif-wasm/LICENSE',out/'assets/libheif-LICENS
 # AGPL-3.0: offer the corresponding source of this build from the site itself.
 SOURCE=['apps','tools','web','pwa','icons','tests','supabase','vendor','docs']
 with zipfile.ZipFile(out/'folio-source.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[ROOT/'ci'/n for n in ('engines.toml','engine-files.sha256','bundled-parts.cdx.json')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and '__pycache__' not in x.parts]):
+ for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[ROOT/'ci'/n for n in ('engines.toml','engine-files.sha256','bundled-parts.cdx.json')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and not {'__pycache__','target','site','gen','node_modules'}&set(x.relative_to(ROOT).parts)]):
   if f.name=='CLAUDE.md' or 'internal' in f.relative_to(ROOT).parts:continue # Working notes, not source.
   info=zipfile.ZipInfo('folio-source/'+f.relative_to(ROOT).as_posix(),(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,f.read_bytes())
 manifest={'id':'/workspace/','name':'Folio — Document Workspace','short_name':'Folio','start_url':'/workspace/','scope':'/','display':'standalone','background_color':'#f6f6f7','theme_color':'#202020','icons':[{'src':f'/icons/icon-{s}.png','sizes':f'{s}x{s}','type':'image/png','purpose':'any'} for s in [192,512]]}

@@ -76,7 +76,7 @@ def holes():
     file = ROOT / 'docs/internal/accepted-holes.toml'; exceptions = {e['id']: e for e in tomllib.loads(file.read_text() if file.is_file() else '').get('accepted', [])}; today = time.strftime('%Y-%m-%d')
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / 'report.json'
-        said = call(program('osv-scanner'), 'scan', 'source', '--format', 'json', '--output-file', str(report), '-L', 'ci/bundled-parts.cdx.json', '-L', 'ci/package-lock.json', '-L', 'requirements-dev.txt', fine=(0, 1))
+        said = call(program('osv-scanner'), 'scan', 'source', '--format', 'json', '--output-file', str(report), '-L', 'ci/bundled-parts.cdx.json', '-L', 'ci/package-lock.json', '-L', 'requirements-dev.txt', '-L', 'apps/desktop/package-lock.json', fine=(0, 1))
         if not report.is_file(): raise Failed(said)
         results = json.loads(report.read_text() or '{}').get('results') or []
     serious, small, accepted = [], [], []
