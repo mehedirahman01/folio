@@ -56,12 +56,7 @@ const toolDirectory=[["Pages and layout", [
   ["ods-to-pdf", "ODS to PDF", "Convert OpenDocument Spreadsheet (ODS) files to PDF format"],
   ["odp-to-pdf", "ODP to PDF", "Convert OpenDocument Presentation (ODP) files to PDF format"],
   ["odg-to-pdf", "ODG to PDF", "Convert OpenDocument Graphics (ODG) files to PDF format"],
-  ["rtf-to-pdf", "RTF to PDF", "Convert Rich Text Format documents to PDF"],
-  ["pages-to-pdf", "Pages to PDF", "Convert Apple Pages documents to PDF format"],
-  ["wpd-to-pdf", "WPD to PDF", "Convert WordPerfect documents (WPD) to PDF format"],
-  ["wps-to-pdf", "WPS to PDF", "Convert WPS Office documents to PDF format"],
-  ["pub-to-pdf", "PUB to PDF", "Convert Microsoft Publisher (PUB) files to PDF format"],
-  ["vsd-to-pdf", "VSD to PDF", "Convert Microsoft Visio (VSD, VSDX) files to PDF format"]
+  ["rtf-to-pdf", "RTF to PDF", "Convert Rich Text Format documents to PDF"]
  ]],
 ["Convert from PDF", [
   ["pdf-to-png", "PDF to PNG", "Convert each PDF page into a PNG image"],

@@ -32,4 +32,17 @@ async function importWorkspace(file){
  if(file.size>100*1024*1024)throw Error('Backup exceeds 100 MiB');const data=await file.arrayBuffer();validateOfficeZip(data,96*1024*1024,96*1024*1024);
  const {default:JSZip}=await import('/assets/jszip.min-BJikmfrD.js'),zip=await JSZip.loadAsync(data);for(const [p,f] of Object.entries(zip.files)){if(f.dir)continue;if(f.unsafeOriginalName&&f.unsafeOriginalName!==p)throw Error('Unsafe archive path');pathCheck(p)}for(const [p,f] of Object.entries(zip.files)){if(!f.dir)await storeFile(p,await f.async('blob'),true)}
 }
-if('serviceWorker' in navigator){const hadWorker=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadWorker)toast('Folio was updated. Close and reopen it to use the new version.')});navigator.serviceWorker.register('/sw.js',{scope:'/'}).catch(e=>console.warn('Offline worker registration failed',e.name))}
+if('serviceWorker' in navigator){const hadWorker=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadWorker)toast('Folio was updated. Close and reopen it to use the new version.')});navigator.serviceWorker.register('/sw.js',{scope:'/'}).then(worker=>{
+  // Phones keep an app open for days, and browsers look for a new version only when a page is opened.
+  let asked=Date.now();const ask=()=>{if(document.hidden||Date.now()-asked<36e5)return;asked=Date.now();worker.update().catch(()=>{})};
+  document.addEventListener('visibilitychange',ask);setInterval(ask,6e5)
+ }).catch(e=>console.warn('Offline worker registration failed',e.name));
+ renewOffline();navigator.serviceWorker.addEventListener('controllerchange',()=>setTimeout(renewOffline,2000))
+}
+async function renewOffline(){
+ try{const mark='/__folio_renew__/core',names=(await caches.keys()).filter(n=>n.startsWith('folio-shell-'));let wanted=false;
+  for(const n of names)wanted=wanted||!!await(await caches.open(n)).match(mark);
+  if(!wanted||!navigator.onLine||!navigator.serviceWorker.controller)return;
+  moduleCatalog=null;await installBrowserPack('core');for(const n of names)await(await caches.open(n)).delete(mark)
+ }catch{/* Tried again the next time Folio is opened. */}
+}

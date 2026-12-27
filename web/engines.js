@@ -1,17 +1,14 @@
 /* Pinned BentoPDF 2.8.12 engine adapters. No external Office installation.
    Identifiers are version-specific exports from the verified upstream assets. */
-const OFFICE_GROUPS={
- 'word-to-pdf':['doc','docx','odt','rtf'],
- 'excel-to-pdf':['xls','xlsx','ods','csv'],
- 'powerpoint-to-pdf':['ppt','pptx','odp']
-};
-const OFFICE_CONVERT_TYPES=new Set(Object.values(OFFICE_GROUPS).flat());
+const OFFICE_CONVERT_TYPES=new Set(['doc','docx','odt','rtf','xls','xlsx','ods','csv','tsv','ppt','pptx','odp','odg']);
+/* The same engine prints these too, but they are not Office files. */
+const OFFICE_TEXT_TYPES=['txt','html','htm'];
 const asset=(file)=>import('/assets/'+file);
 let officeQueue=Promise.resolve();
 async function packStatus(){const r=await fetch('/workspace-api/office-pack',{cache:'no-store'});if(!r.ok)throw Error('Office module status unavailable');return r.json()}
 function officeBytes(file,progress=()=>{}){
  const task=officeQueue.then(async()=>{
-  if(!OFFICE_CONVERT_TYPES.has(file.name.split('.').pop().toLowerCase()))throw Error('Unsupported Office format');
+  const ext=file.name.split('.').pop().toLowerCase();if(!OFFICE_CONVERT_TYPES.has(ext)&&!OFFICE_TEXT_TYPES.includes(ext))throw Error('Unsupported Office format');
   if(file.size>150*1024*1024)throw Error('File exceeds the 150 MB limit');
   if(!(await packStatus()).installed)throw Error('Download the Office conversion module first.');
   if(!crossOriginIsolated||typeof SharedArrayBuffer==='undefined')throw Error('Office conversion requires browser support for cross-origin isolation and SharedArrayBuffer. Check deployment headers or use Folio desktop.');
@@ -22,7 +19,7 @@ function officeBytes(file,progress=()=>{}){
   {
    await engine.initialize(p=>progress(p.message));
    progress('Converting '+file.name+'…');
-   const blob=await engine.convertToPdf(file);
+   const blob=await engine.convertToPdf(['csv','tsv'].includes(ext)?await tableFile(file):ext==='txt'?new File(['\uFEFF',(await textOf(file)).replace(/^\uFEFF/,'')],file.name):file);
    if(!blob.size||blob.size>150*1024*1024||!(await blob.slice(0,5).text()).startsWith('%PDF-'))throw Error('Invalid or oversized PDF output');
    return blob;
   } // Keep the worker alive for the workspace session; upstream destroy can hang.
@@ -52,11 +49,20 @@ function jpegOrientation(data){
    p+=2+v.getUint16(p+2)}
  }catch{}return 1
 }
+/* Photos of an iPhone. Safari reads them itself, other browsers need this converter, which takes a few seconds. */
+const heicCopies=new WeakMap();
+async function photoBitmap(file){
+ try{return await createImageBitmap(file)}catch(e){
+  if(!/\.hei[cf]$/i.test(file.name||'')&&!/hei[cf]/.test(file.type))throw e;
+  if(!heicCopies.has(file))heicCopies.set(file,asset('heic2any-C1Zf-smx.js').then(m=>m.t()({blob:new Blob([file],{type:'image/heic'}),toType:'image/jpeg',quality:.92})).then(r=>[r].flat()[0]));
+  return createImageBitmap(await heicCopies.get(file))
+ }
+}
 const MAX_SCAN_SIDE=3000; // About 250 dpi on A4, and within the canvas limits of older iPhones.
 const IMAGE_QUALITY={high:[3000,.9],balanced:[2200,.8],small:[1500,.62]};
 async function scanCanvas(file,quad,options){
  const side=options.quality?IMAGE_QUALITY[options.quality][0]:MAX_SCAN_SIDE;
- let bitmap;try{bitmap=await createImageBitmap(file)}catch{throw Error('This browser cannot read '+file.name+'. Save the photo as JPEG and try again.')}
+ let bitmap;try{bitmap=await photoBitmap(file)}catch{throw Error('This browser cannot read '+file.name+'. Save the photo as JPEG and try again.')}
  try{
   const source=quad?warpPage(bitmap,quad,side):bitmap,ratio=Math.max(0,Math.min(.2,Number(options.trim||0)/100)),x=Math.floor(source.width*ratio),y=Math.floor(source.height*ratio),sw=source.width-2*x,sh=source.height-2*y,scale=Math.min(1,side/Math.max(sw,sh));
   const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(sw*scale));canvas.height=Math.max(1,Math.round(sh*scale));
@@ -134,10 +140,8 @@ async function pdfExport(id,files,options,progress){
  return [resultPDF(stem(files[0].name)+(id==='split-pdf'?'-extracted':'-organized')+'.pdf',await dest.save())];
 }
 async function executeNative(id,files,options,progress){
- if(['pdf-to-jpg','crop-pdf','add-watermark','protect-pdf','sign-pdf','deskew-pdf','pdf-to-word','ocr-pdf'].includes(id))return executeExtra(id,files,options,progress);
- if(id==='office-pdf'||OFFICE_GROUPS[id]){
-  const results=[];for(const f of files){results.push({name:stem(f.name)+'.pdf',blob:await officeBytes(f,progress)})}return results;
- }
+ if(['crop-pdf','add-watermark','protect-pdf','sign-pdf','deskew-pdf','ocr-pdf'].includes(id))return executeExtra(id,files,options,progress);
+ if(id==='to-pdf')return toPdf(files,options,progress);if(id==='from-pdf')return fromPdf(files,options,progress);
  if(id==='compress-pdf'){
   const c=await asset('compress-D35sJ7VD.js'),results=[];
   for(const f of files){progress('Compressing '+f.name+'…');

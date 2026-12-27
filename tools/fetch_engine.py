@@ -2,8 +2,9 @@
 """Collect the PDF engine for build_pwa.py --engine: BentoPDF 2.8.12 plus the text recognition and advanced PDF packs.
 Everything comes from pinned, checked public downloads (about 215 MB).
 Usage: tools/fetch_engine.py OUT"""
-import hashlib, io, sys, tarfile, urllib.request, zipfile
+import hashlib, io, sys, tarfile, zipfile
 from pathlib import Path, PurePosixPath
+from download import download
 BENTOPDF = ('https://github.com/alam00000/bentopdf/releases/download/v2.8.12/dist-simple-2.8.12.zip', '6a8dde12dde0feb834a2bcd3d8d2f63eeda784fa3644b20a8b904a0d43c67334')
 NPM = 'https://registry.npmjs.org/'
 # url: (sha256, folder in OUT, which files of the package to keep)
@@ -18,7 +19,7 @@ out = Path(sys.argv[1]).resolve()
 if out.exists(): raise SystemExit('Choose a new folder: ' + str(out))
 def get(url, sha):
     print('Downloading', url.rsplit('/', 1)[1], flush=True)
-    data = urllib.request.urlopen(url, timeout=300).read(); found = hashlib.sha256(data).hexdigest()
+    data = download(url); found = hashlib.sha256(data).hexdigest()
     if found != sha: raise SystemExit(f'{url}: checksum {found} is not the expected one')
     return io.BytesIO(data)
 def save(name, data):

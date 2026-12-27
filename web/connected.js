@@ -1,5 +1,5 @@
 /* Optional connected features; all operations use the existing protected loopback API. */
-const connectedCall=(action,data={})=>request('/workspace-api/connected',JSON.stringify({action,...data}));
+const connectedCall=async(action,data={})=>{const r=await request('/workspace-api/connected',JSON.stringify({action,...data}));if(['signout','delete-account'].includes(action))arrivals.forget();return r};
 function cloudField(label,node){const n=el('label','native-field');n.append(el('span','',label),node);return n}
 function cloudInput(placeholder,type='text'){const n=el('input');n.placeholder=placeholder;n.type=type;n.setAttribute('aria-label',placeholder);return n}
 function cloudSelect(items){const n=el('select');for(const [v,t] of items){const o=el('option','',t);o.value=v;n.append(o)}return n}
@@ -20,9 +20,10 @@ async function drawAccount(){
    async function auth(action){const r=await connectedCall(action,{email:email.value,password:password.value});password.value='';if(r.confirmation){toast('Check your email to confirm the account, then sign in.');return}if(panel.isConnected)render();afterSignIn(true)}
    panel.append(el('p','muted','Sign in to send files to other Folio users and to connect cloud storage. Document tools work without an account.'));
    if(d.google)panel.append(cloudButton('Continue with Google',async()=>{const r=await connectedCall('google-start');location.assign(r.url)},'primary'));
-   const form=el(d.google?'details':'div',d.google?'native-more':'');if(d.google)form.append(el('summary','','Use email and password'));
-   form.append(cloudField('Email',email),cloudField('Password',password),cloudButton('Sign in',()=>auth('signin'),d.google?'secondary':'primary'));if(d.signup)form.append(cloudButton('Create account',()=>auth('signup')));else if(!d.google)form.append(el('p','muted','New accounts are created by the person who runs this site.'));
-   panel.append(form);if(d.privacy)panel.append(privacyLink());
+   /* Without a mail service nobody can create an account by email, so beside Google the form would lead nowhere. */
+   if(d.signup||!d.google){const form=el(d.google?'details':'div',d.google?'native-more':'');if(d.google)form.append(el('summary','','Use email and password'));
+    form.append(cloudField('Email',email),cloudField('Password',password),cloudButton('Sign in',()=>auth('signin'),d.google?'secondary':'primary'));if(d.signup)form.append(cloudButton('Create account',()=>auth('signup')));else form.append(el('p','muted','New accounts are created by the person who runs this site.'));panel.append(form)}
+   if(d.privacy)panel.append(privacyLink());
    return;
   }
   panel.append(el('strong','',d.user.email),el('p','muted','You stay signed in on this device until you sign out.'),cloudButton('Switch account',()=>leaveSheet('Switch account',d.sync,async()=>{if(d.google){const r=await connectedCall('google-start');location.assign(r.url)}else{await connectedCall('signout');render()}})),cloudButton('Sign out',()=>leaveSheet('Sign out',d.sync,async()=>{await connectedCall('signout');render()})),cloudButton('Delete account',async()=>{if(!await beforeLeavingDrive()||!confirm('Delete your Folio account for good? This removes your username, devices, transfers and Google Drive connection. Files in this browser and in your Google Drive stay.'))return;await connectedCall('delete-account');toast('Account deleted',true);render()}));if(d.privacy)panel.append(privacyLink());
@@ -86,38 +87,37 @@ async function leaveSheet(label,sync,leave){
   lineRow('cloud','Remove synced files from here','For a shared device. They stay in Google Drive and come back when you sign in',run(async()=>{if(!navigator.onLine)throw Error('Connect to the internet first.');toast('Checking that everything is in Drive…');const r=await connectedCall('sync-forget');await refresh();forgetOldCovers();toast(countFiles(r.removed)+' removed from this device'+(r.left?', '+r.left+' not in Drive stay here':''),true)})));
  openSheet(label,el('p','muted','What should happen to the files on this device?'+(state.trash?.length?' The Trash stays here until you empty it.':'')),rows)
 }
-const choiceField=c=>{const n=el('div','native-field');n.append(el('span','','Document'),c.box);return n};
+const choiceField=c=>{const n=el('div','native-field');n.append(el('span','','File'),c.box);return n};
 /* A library file, or one straight from the device. The second kind is only shared, not added to the library. */
-function documentChoice(entries,preset){
- const box=el('div','document-choice'),pick=cloudSelect([['',entries.length?'Choose from your files':'No documents in Folio yet'],...entries]),input=el('input'),names=new Map();input.type='file';input.hidden=true;
- input.onchange=()=>{const f=input.files[0];input.value='';if(f)use(f)};
- const use=f=>{const key='picked:'+crypto.randomUUID(),o=el('option','',f.name+' · '+size(f.size));pickedFiles.set(key,{path:safeName(f.name),blob:f});names.set(key,f);o.value=key;pick.append(o);pick.value=key;pick.dispatchEvent(new Event('change'))};
- if(preset?.file)use(preset.file);else if(preset?.path&&entries.some(e=>e[0]===preset.path))pick.value=preset.path;
- pick.setAttribute('aria-label','Document');box.append(button('Upload a file',()=>input.click(),'secondary'),pick,input);
- return {box,get value(){return pick.value},get file(){return names.get(pick.value)}}
+function documentChoice(preset){
+ const box=el('div','document-choice'),name=el('span','document-name'),pick=button('',()=>pickSheet({title:'Which file?',note:'It is not added to Folio',take:([f])=>useNew(f),use:f=>set(f.path,f.name,f.size)}),'secondary');let value='',file=null;
+ function set(v,label,bytes,own=null){value=v;file=own;name.replaceChildren(...(v?[nameLine(label),el('small','muted',size(bytes))]:[]));name.hidden=!v;pick.textContent=v?'Change':'Choose a file';box.dataset.value=v}
+ function useNew(f){const key='picked:'+crypto.randomUUID();pickedFiles.set(key,{path:safeName(f.name),blob:f});set(key,f.name,f.size,f)}
+ set('');const known=preset?.path&&state.files.find(f=>f.path===preset.path);if(preset?.file)useNew(preset.file);else if(known)set(known.path,known.name,known.size);
+ box.append(name,pick);return {box,get value(){return value},get file(){return file}}
 }
 function drawSend(){
  const tab=sharePreset?.tab||0,top=el('div','page-top sub-page');top.append(roundButton('back','Back',()=>show('share',true)),el('h1','heading','Send a file'));content.append(top);
  const quick=cloudPanel('Temporary link','Create a link that expires, for a non-sensitive file of up to 25 MB, using TempFile.org. The provider receives the original file. Anyone with the link can download it.');
- const entries=state.files.map(f=>[f.path,f.path]),preset=sharePreset,file=documentChoice(entries,preset),hours=cloudSelect([['1','1 hour'],['24','24 hours'],['48','48 hours']]),out=el('div','share-result');hours.value='24';
- quick.append(choiceField(file),cloudField('Expires after',hours),cloudButton('Generate download link',async()=>{if(!file.value)throw Error('Select a file');if(!confirm('Upload the selected NON-SENSITIVE file to TempFile.org without client-side encryption? Anyone with the link can access it.'))return;const r=await connectedCall('quick',{path:file.value,hours:Number(hours.value),consent:true});const value=cloudInput('Download link');value.value=cloudURL(r.url,'tempfile.org');value.readOnly=true;out.replaceChildren(value,cloudLink(value.value,'Open download page ↗','tempfile.org'),cloudButton('Copy link',async()=>{await navigator.clipboard.writeText(value.value);toast('Link copied',true)}),el('p','muted','Provider expiry: '+r.hours+' hours.'))},'primary'),out);content.append(quick);
+ const preset=sharePreset,file=documentChoice(preset),hours=cloudSelect([['1','1 hour'],['24','24 hours'],['48','48 hours']]),out=el('div','share-result');hours.value='24';
+ quick.append(choiceField(file),cloudField('Expires after',hours),cloudButton('Generate download link',async()=>{if(!file.value)throw Error('Choose a file first');if(!confirm('Upload the selected NON-SENSITIVE file to TempFile.org without client-side encryption? Anyone with the link can access it.'))return;const r=await connectedCall('quick',{path:file.value,hours:Number(hours.value),consent:true});const value=cloudInput('Download link');value.value=cloudURL(r.url,'tempfile.org');value.readOnly=true;out.replaceChildren(value,cloudLink(value.value,'Open download page ↗','tempfile.org'),cloudButton('Copy link',async()=>{await navigator.clipboard.writeText(value.value);toast('Link copied',true)}),el('p','muted','Provider expiry: '+r.hours+' hours.'))},'primary'),out);content.append(quick);
  const own=cloudPanel('Google Drive link','The file goes to the “Folio” folder in your own Google Drive, and you get a link to pass on. Anyone with the link can open it until you stop sharing. There is no size limit apart from your Drive space.');content.append(own);
  async function loadDrive(){
   const d=await connectedCall('status');if(!own.isConnected)return;
   if(!d.user){own.append(button('Sign in first',()=>show('account'),'primary'));return}
   const s=await connectedCall('drive-status');if(!own.isConnected)return;
   if(!s.connected){own.append(s.available===false?el('p','muted','Google Drive is not set up for this site yet.'):button('Connect Google Drive',()=>show('account'),'primary'));return}
-  const pick=documentChoice(entries,preset),made=el('div','share-result');
+  const pick=documentChoice(preset),made=el('div','share-result');
   const copy=url=>cloudButton('Copy link',async()=>{await navigator.clipboard.writeText(url);toast('Link copied',true)},'primary');
-  own.append(choiceField(pick),cloudButton('Create link',async()=>{if(!pick.value)throw Error('Select a document');made.replaceChildren(el('p','muted','Uploading to your Drive…'));try{const r=await connectedCall('drive-share',{path:pick.value}),field=cloudInput('Google Drive link');field.value=r.url;field.readOnly=true;made.replaceChildren(field,copy(r.url));if(navigator.share)made.append(cloudButton('Send link',()=>navigator.share({title:r.name,url:r.url}).catch(e=>{if(e.name!=='AbortError')throw e})))}catch(e){made.replaceChildren();throw e}},'primary'),made)
+  own.append(choiceField(pick),cloudButton('Create link',async()=>{if(!pick.value)throw Error('Choose a file first');made.replaceChildren(el('p','muted','Uploading to your Drive…'));try{const r=await connectedCall('drive-share',{path:pick.value}),field=cloudInput('Google Drive link');field.value=r.url;field.readOnly=true;made.replaceChildren(field,copy(r.url));if(navigator.share)made.append(cloudButton('Send link',()=>navigator.share({title:r.name,url:r.url}).catch(e=>{if(e.name!=='AbortError')throw e})))}catch(e){made.replaceChildren();throw e}},'primary'),made)
  }
  loadDrive().catch(e=>{if(own.isConnected)own.append(el('p','muted',e.message))});
  const direct=cloudPanel('Send to a Folio user','Send a file of up to 25 MB straight to another account. It is deleted after about a day. Transfers are private to the two of you, but not end-to-end encrypted.');content.append(direct);
  async function load(){
   const d=await connectedCall('status');if(!direct.isConnected)return;
   if(!d.user){direct.append(button('Sign in first',()=>show('account'),'primary'));return}
-  const choice=documentChoice(entries,preset),recipient=cloudInput('@username');recipient.maxLength=31;
-  direct.append(choiceField(choice),cloudField('Recipient username',recipient),cloudButton('Send document',async()=>{if(!choice.value||!recipient.value)throw Error('Select a document and username');if(!confirm('Send a private copy? It expires after 24 hours.'))return;await connectedCall('send',{path:choice.value,recipient:recipient.value});toast('File sent',true);show('share')},'primary'));
+  const choice=documentChoice(preset),recipient=cloudInput('@username');recipient.maxLength=31;
+  direct.append(choiceField(choice),cloudField('Recipient username',recipient),cloudButton('Send document',async()=>{if(!choice.value||!recipient.value)throw Error('Choose a file and enter a username');if(!confirm('Send a private copy? It expires after 24 hours.'))return;await connectedCall('send',{path:choice.value,recipient:recipient.value});toast('File sent',true);show('share')},'primary'));
  }
  load().catch(e=>{if(direct.isConnected)direct.append(el('p','muted',e.message))});
  [own,quick,direct].forEach((p,i)=>p.hidden=i!==tab)
@@ -129,12 +129,13 @@ function drawShareHome(){
  const note=(box,text)=>box.replaceChildren(el('p','muted',text));note(inbox,'Checking…');
  const line=(name,text,...buttons)=>{const row=el('div','cloud-transfer-row'),info=el('div'),acts=el('div','buttons');info.append(nameLine(name),el('p','muted',text));acts.append(...buttons);row.append(info,acts);return row};
  async function transfers(){
-  const data=await connectedCall('inbox');if(!inbox.isConnected)return;inbox.replaceChildren();sent.replaceChildren();
+  const data=await connectedCall('inbox');if(!inbox.isConnected)return;inbox.replaceChildren();sent.replaceChildren();const fresh=new Set(data.filter(arrivals.isNew).map(t=>t.id));
   for(const t of data){const mine=t.direction==='sent',expired=Date.parse(t.expires_at)<Date.now(),buttons=[];
    if(!expired&&!mine&&['ready','received'].includes(t.status))buttons.push(cloudButton('Save copy',async()=>{const r=await connectedCall('receive',{id:t.id});toast('Saved '+r.path,true);await refresh();if(inbox.isConnected)await transfers()},'primary'));
    if(!expired&&!mine&&t.status==='ready')buttons.push(cloudButton('Decline',async()=>{await connectedCall('decline',{id:t.id});await transfers()}));
    if(mine&&t.status!=='cancelled')buttons.push(cloudButton('Revoke',async()=>{if(!confirm('Revoke future access? Downloaded copies cannot be recalled.'))return;await connectedCall('cancel',{id:t.id});await transfers()}));
-   (mine?sent:inbox).append(line(t.file_name,(mine?'To ':'From ')+'@'+(t.peer||'unknown')+' · '+(expired?'expired':t.status)+' · '+size(t.file_size),...buttons))}
+   const row=line(t.file_name,(mine?'To ':'From ')+'@'+(t.peer||'unknown')+' · '+(expired?'expired':t.status)+' · '+size(t.file_size),...buttons);if(!mine&&!expired&&t.status==='ready'&&fresh.has(t.id))row.classList.add('is-new');(mine?sent:inbox).append(row)}
+  arrivals.shown(data);
   if(!inbox.childElementCount)note(inbox,'Files that other Folio users send you appear here.');nothing()
  }
  async function links(){
@@ -149,8 +150,4 @@ function drawShareHome(){
  })().catch(e=>{if(inbox.isConnected)note(inbox,e.message)})
 }
 /* Which file? One from Folio, or one straight from the device, which is then shared without being added to the library. */
-function chooseToSend(){
- const input=el('input');input.type='file';input.hidden=true;let d;input.onchange=()=>{const f=input.files[0];if(!f)return;d.close();shareDocument(f,f.name)};
- const shelf=el('div','shelf');for(const f of state.files.slice(0,24)){const b=button('',fromSheet(()=>shareFile(f)),'shelf-open'),hold=el('span','shelf-hold');hold.append(paper(f));b.append(hold,el('span','two-lines',f.name));shelf.append(b)}
- const rows=el('div','line-list');rows.append(lineRow('phone','Choose from this device','It is not added to Folio',()=>input.click()));d=openSheet('Which file?',rows,input,shelf)
-}
+function chooseToSend(){pickSheet({title:'Which file?',note:'It is not added to Folio',take:([f])=>shareDocument(f,f.name),use:shareFile})}

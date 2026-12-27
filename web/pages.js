@@ -17,10 +17,10 @@ const fromSheet=run=>e=>{e.currentTarget.closest('dialog')?.close();run()};
 function toolLine(id,label){const t=tools.find(t=>t[0]===id);return {ico:t[3],label:label||t[1],name:t[1],note:t[2],run:f=>openFileTool(f,id,t[1])}}
 function fitting(f){
  const ext=extension(f);
- if(ext==='pdf')return [toolLine('edit-pdf','Edit'),toolLine('compress-pdf','Smaller'),toolLine('sign-pdf','Sign'),toolLine('merge-pdf','Merge'),toolLine('organize-pdf','Pages'),toolLine('pdf-to-word','To Word'),toolLine('protect-pdf','Protect'),toolLine('ocr-pdf','Text')];
+ if(ext==='pdf')return [toolLine('edit-pdf','Edit'),toolLine('compress-pdf','Smaller'),toolLine('sign-pdf','Sign'),toolLine('merge-pdf','Merge'),toolLine('organize-pdf','Pages'),toolLine('from-pdf','Convert'),toolLine('protect-pdf','Protect'),toolLine('ocr-pdf','Text')];
  if(IMAGE_TYPES.has(ext))return [{ico:'person',label:'ID photo',name:'Official photo',note:'Passport and visa sizes',run:openOfficialPhoto},{ico:'image',label:'Edit',name:'Edit photo',note:'Crop, light and size',run:f=>openPhotoEditor(f)},{ico:'layers',label:'Background',name:'Change background',note:'Clear, coloured or blurred',run:f=>openPhotoEditor(f,'background')},toolLine('image-to-pdf','To PDF')];
  const list=[];if(canEditOffice(f))list.push({ico:'pen',label:'Edit',name:'Edit',note:'Word, Excel and PowerPoint files',run:f=>openOfficeEditor(f)});
- if(OFFICE_CONVERT_TYPES.has(ext)){const id=Object.keys(OFFICE_GROUPS).find(id=>OFFICE_GROUPS[id].includes(ext));if(id)list.push(toolLine(id,'To PDF'))}return list
+ if(wayToPdf(f.name)||OWN_PAGE[ext])list.push(toolLine('to-pdf','To PDF'));return list
 }
 const shareFile=async f=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}};
 function toggleFavourite(f){favs.has(f.path)?favs.delete(f.path):favs.add(f.path);localStorage.setItem('folio-favorites',JSON.stringify([...favs]));render()}
@@ -52,6 +52,15 @@ function backButton(run){const b=button('',run);b.classList.add('back-button');b
 const addButton=()=>{const b=button('',()=>$('#import-input').click(),'primary pill');b.append(icon('plus'),'Add');b.setAttribute('aria-label','Add files');return b};
 /* ---- Home ---- */
 let deckPath='';
+/* Work that was left halfway. The list is read when Folio starts, the scan when Home is drawn. */
+function drawUnfinished(){
+ const box=el('div','panel line-rows unfinished-list'),spot=el('div','unfinished-home');spot.hidden=true;spot.append(el('h2','list-title','Unfinished'),box);content.append(spot);
+ unfinished.ready.then(()=>getMeta('scan-draft')).catch(()=>null).then(scan=>{
+  if(!spot.isConnected)return;
+  if(scan?.pages?.length&&!scan.taken)box.append(lineRow('scan','Scan',scan.pages.length+(scan.pages.length===1?' page':' pages')+' · '+unfinished.when(scan.at),()=>show('scan')));
+  for(const e of unfinished.list.slice(0,3)){const t=tools.find(t=>t[0]===e.id);if(t)box.append(lineRow(t[3],t[1],unfinished.note(e),()=>openTool(t[0],t[1],[],false,true)))}
+  spot.hidden=!box.childElementCount})
+}
 function drawHome(){
  pageTitle('Folio',roundButton('search','Search',()=>{show('tools');$('#page-find')?.focus()}),addButton());
  const files=state.files.slice(0,8);
@@ -59,6 +68,7 @@ function drawHome(){
   const start=el('div','first-run'),pile=el('div','first-pile'),row=el('div','buttons');for(let i=0;i<3;i++)pile.append(el('span','paper'));pile.lastChild.append(icon('plus'));
   const add=button('Add your first file',()=>$('#import-input').click(),'primary');row.append(add,button('Scan a page',()=>show('scan'),'secondary'));start.append(pile,el('h2','','Your documents will lie here'),el('p','muted','PDFs, photos, Word, Excel and PowerPoint. They stay on this device.'),row);pile.onclick=()=>add.click();content.append(start)
  }else{const deck=el('div','deck'),under=el('div','under');content.append(deck,under);fillDeck(deck,under,files)}
+ drawUnfinished();
  const head=button(pinMode?'Done':'Customize',()=>{pinMode=!pinMode;render()},'link');section('Your tools',head);
  if(pinMode){content.append(el('p','muted','Tap the stars to choose up to eight tools.'));grid(mainTools);return}
  const box=el('div','acts pinned');for(const t of lookup(pins)){const b=button('',()=>openTool(t[0],t[1]),''),c=el('span');c.append(icon(t[3]));b.append(c,t[1]);box.append(b)}content.append(box);
@@ -118,23 +128,21 @@ function fileList(files,box=content){
 /* Related tools share one entry; it opens a panel with a short list. */
 const TOOL_SETS={
  pages:['Organize pages','Reorder, split, rotate, delete','organize',['organize-pdf','split-pdf','delete-pages','rotate-pdf','crop-pdf','n-up-pdf','page-numbers']],
- lock:['Protect and unlock','Add or remove a password','lock',['protect-pdf','unlock-pdf']],
- toPdf:['Convert to PDF','Word, Excel, photos and 25 more types','file',['word-to-pdf','excel-to-pdf','powerpoint-to-pdf','image-to-pdf'],'Convert to PDF'],
- fromPdf:['Convert from PDF','To Word, images or Excel','convert',['pdf-to-word','pdf-to-jpg','pdf-to-excel','pdf-to-text']]
+ lock:['Protect and unlock','Add or remove a password','lock',['protect-pdf','unlock-pdf']]
 };
 const TOOL_GROUPS=[
  ['PDF',['edit-pdf','sign-pdf','form-filler','merge-pdf','=pages','compress-pdf','=lock','ocr-pdf','deskew-pdf','add-watermark']],
- ['Convert',['=toPdf','=fromPdf']],
+ ['Convert',['to-pdf','image-to-pdf','from-pdf']],
  ['Word, Excel and PowerPoint',['office-edit']],
  ['Photos',['photo-official','photo-edit','photo-background','photo-resize']]
 ];
 const rowFor=id=>{if(id[0]==='='){const [name,note,ico]=TOOL_SETS[id.slice(1)];return lineRow(ico,name,note,()=>setSheet(id.slice(1)))}const t=tools.find(t=>t[0]===id);return lineRow(t[3],t[1],t[2],()=>openTool(id,t[1]))};
 function setSheet(key){
- const [name,,,ids,group]=TOOL_SETS[key],rows=el('div','line-list');for(const t of lookup(ids))rows.append(lineRow(t[3],t[1],t[2],fromSheet(()=>openTool(t[0],t[1]))));
- openSheet(name,rows,...(group?[el('h3','','Other types'),toolNames(toolDirectory.find(g=>g[0]===group)[1],n=>n.replace(/ to PDF$/,''))]:[]))
+ const [name,,,ids]=TOOL_SETS[key],rows=el('div','line-list');for(const t of lookup(ids))rows.append(lineRow(t[3],t[1],t[2],fromSheet(()=>openTool(t[0],t[1]))));
+ openSheet(name,rows)
 }
 function toolNames(rows,short=n=>n){const box=el('div','tool-names');for(const [id,name,note] of rows){const b=button(short(name),fromSheet(()=>openTool(id,name)),'');b.title=note;b.dataset.tool=id;b.setAttribute('aria-label',name);box.append(b)}return box}
-const moreGroups=()=>toolDirectory.filter(g=>g[0]!=='Convert to PDF');
+const moreGroups=()=>toolDirectory.map(([name,rows])=>[name,rows.filter(r=>!TOOL_ALIAS[r[0]])]);
 function toolHits(list,q){
  const found=findTools(q,14);if(!found.length){list.append(el('p','muted centre','Nothing found. Try other words, for example “make a PDF smaller” or “Fotos in PDF”.'));return}
  const rows=el('div','line-list');for(const t of found)rows.append(lineRow(t.icon,t.label,t.note,t.run));list.append(rows);

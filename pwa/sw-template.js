@@ -15,6 +15,8 @@ async function store(cache,path){
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{const cache=await caches.open(shellCache);await Promise.all(C.shell.map(p=>store(cache,p)));await self.skipWaiting()})()));
 async function removeOldCaches(){
+ // Someone who keeps the PDF tools offline gets the new ones too: startup.js sees this mark and downloads them.
+ for(const name of await caches.keys())if(name.endsWith('-core')&&name!==packCache('core')&&await(await caches.open(name)).match('/__folio_pack_ready__/core'))await(await caches.open(shellCache)).put('/__folio_renew__/core',new Response(''));
  const keep=new Set([shellCache,...Object.keys(C.packs).map(packCache)]);
  for(const name of await caches.keys())if(/^folio-(shell|pack)-/.test(name)&&!keep.has(name))await caches.delete(name)
 }

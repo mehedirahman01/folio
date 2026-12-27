@@ -1,0 +1,15 @@
+{
+  "private": true,
+  "description": "Newer versions of libraries inside BentoPDF, see tools/repaired.py",
+  "dependencies": {
+    "dompurify": "3.5.2",
+    "es-toolkit": "1.53.2",
+    "fast-xml-parser": "5.12.1",
+    "i18next": "26.7.2",
+    "node-forge": "1.4.5",
+    "papaparse": "5.7.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

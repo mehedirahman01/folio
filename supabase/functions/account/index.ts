@@ -1,6 +1,6 @@
 // Deletes the caller's own account. Deploy with --no-verify-jwt; the caller's access token is checked here.
 // Files are removed first: once the account is gone, nothing would point to them any more.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, apikey, content-type","Access-Control-Allow-Methods":"POST","Content-Type":"application/json","Cache-Control":"no-store"};
 const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers});
 Deno.serve(async req=>{

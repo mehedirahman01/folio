@@ -1,0 +1,25 @@
+pwa/office.js TS2307 Cannot find module '/assets/jszip.min-BJikmfrD.js' or its corresponding type declarations.
+pwa/sheet.js TS2769 No overload matches this call.
+pwa/sheet.js TS2769 No overload matches this call.
+pwa/startup.js TS2307 Cannot find module '/assets/jszip.min-BJikmfrD.js' or its corresponding type declarations.
+pwa/startup.js TS2307 Cannot find module '/assets/jszip.min-BJikmfrD.js' or its corresponding type declarations.
+pwa/storage.js TS2554 Expected 0 arguments, but got 2.
+web/app.js TS2451 Cannot redeclare block-scoped variable 'screen'.
+web/arrivals.js TS2551 Property 'close' does not exist on type 'Element'. Did you mean 'closest'?
+web/convert.js TS2345 Argument of type 'string | number[]' is not assignable to parameter of type 'string'.
+web/engines.js TS2307 Cannot find module '/workspace/office-guard.js' or its corresponding type declarations.
+web/engines.js TS2554 Expected 0 arguments, but got 1.
+web/engines.js TS2554 Expected 0 arguments, but got 1.
+web/engines.js TS2554 Expected 0 arguments, but got 1.
+web/extra-engines.js TS2307 Cannot find module '/folio-advanced/pymupdf/dist/index.js' or its corresponding type declarations.
+web/modules.js TS2345 Argument of type '(message: any) => any' is not assignable to parameter of type '() => void'.
+web/modules.js TS2345 Argument of type '(message: any) => any' is not assignable to parameter of type '() => void'.
+web/native-tools.js TS2345 Argument of type 'boolean' is not assignable to parameter of type 'any[]'.
+web/office-bar.js TS2345 Argument of type 'number' is not assignable to parameter of type 'string'.
+web/office-editor.js TS2554 Expected 0-1 arguments, but got 2.
+web/photo-studio.js TS2554 Expected 0-1 arguments, but got 2.
+web/scan-engine.js TS2345 Argument of type 'number | boolean' is not assignable to parameter of type 'number'.
+web/scan-engine.js TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+web/scan-engine.js TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+web/workspace.js TS2307 Cannot find module '/pdfjs-viewer/pdf.mjs' or its corresponding type declarations.
+web/workspace.js TS2551 Property 'close' does not exist on type 'Element'. Did you mean 'closest'?

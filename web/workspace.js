@@ -8,10 +8,10 @@ function relevant(f){
  const ext=extension(f);
  if(ext==='pdf')return f.size>10*1024*1024?['compress-pdf','edit-pdf','ocr-pdf']:['edit-pdf','sign-pdf','compress-pdf','organize-pdf'];
  if(IMAGE_TYPES.has(ext))return ['image-to-pdf'];
- if(OFFICE_CONVERT_TYPES.has(ext))return [Object.keys(OFFICE_GROUPS).find(id=>OFFICE_GROUPS[id].includes(ext))];
+ if(wayToPdf(f.name))return ['to-pdf'];
  return [];
 }
-function runSuggested(id,f){closePreview();const t=tools.find(t=>t[0]===id);if(!t)return;if(f&&((extension(f)==='pdf'&&!['image-to-pdf','word-to-pdf'].includes(id))||(IMAGE_TYPES.has(extension(f))&&id==='image-to-pdf')||(OFFICE_CONVERT_TYPES.has(extension(f))&&(id==='office-pdf'||OFFICE_GROUPS[id]?.includes(extension(f)))))){openFileTool(f,id,t[1]);return}openTool(id,t[1])}
+function runSuggested(id,f){closePreview();const t=tools.find(t=>t[0]===id);if(!t)return;if(f&&(extension(f)==='pdf'?!['image-to-pdf','to-pdf'].includes(toolTarget(id)):wayToPdf(f.name)&&['image-to-pdf','to-pdf'].includes(toolTarget(id)))){openFileTool(f,id,t[1]);return}openTool(id,t[1])}
 let docView='grid',trashMode=false,previewFile=null,pdfTask=null,pdfDoc=null,renderTask=null,pageNumber=1,zoomScale=1,previewGeneration=0,paintVersion=0,downloadedImage=null;
 try{docView=localStorage.getItem('folio-doc-view')==='list'?'list':'grid'}catch{}
 let pdfPromise;
@@ -27,10 +27,10 @@ function sharpViewport(page,scale,canvas){
 async function fileBlob(f){if(f.blob)return f.blob;const r=await fetch(fileURL(f));if(!r.ok)throw Error('Document unavailable');return r.blob()}
 /* One Share button for every document. A finished file that is not saved yet can be shared too. */
 let sharePreset=null;
-function shareDocument(blob,name,path=''){
+function shareDocument(blob,name,path='',taken){
  const rows=el('div','line-list');let d;const shut=()=>d.close(),choice=(ico,label,note,run)=>rows.append(lineRow(ico,label,note,run));
- if(canShareFiles())choice('share','Send with an app','WhatsApp, Mail, AirDrop and others on this device',()=>{shut();shareBlob(blob,name)});
- const page=tab=>async()=>{shut();if(previewDialog().open)closePreview();await document.querySelector('.office-editor')?._leaveForShare();sharePreset={tab,file:path?null:new File([blob],safeName(name),{type:blob.type}),path};show('send')};
+ if(canShareFiles())choice('share','Send with an app','WhatsApp, Mail, AirDrop and others on this device',async()=>{shut();if(await shareBlob(blob,name))taken?.()});
+ const page=tab=>async()=>{shut();if(previewDialog().open)closePreview();await document.querySelector('.office-editor')?._leaveForShare();sharePreset={tab,file:path?null:new File([blob],safeName(name),{type:blob.type}),path};taken?.();show('send')};
  choice('link','Google Drive link','From your own Drive, until you stop sharing',page(0));
  choice('clock','Temporary link','Up to 48 hours, for files that are not private',page(1));
  choice('user','Send to a Folio user','Straight to another account',page(2));
@@ -38,7 +38,8 @@ function shareDocument(blob,name,path=''){
 }
 function previewUnsaved(blob,name,actions=[],password=''){return openPreview({name,path:name,size:blob.size,blob,actions,password})}
 const canShareFiles=()=>{try{return !!navigator.canShare?.({files:[new File(['x'],'x.txt',{type:'text/plain'})]})}catch{return false}};
-async function shareBlob(blob,name){try{await navigator.share({files:[new File([blob],name,{type:blob.type||'application/octet-stream'})],title:name})}catch(e){if(e.name!=='AbortError')toast('Sharing is not available for this file. Use Download instead.')}}
+/* Gives true once the file was handed over, not when the person cancelled. */
+async function shareBlob(blob,name){try{await navigator.share({files:[new File([blob],name,{type:blob.type||'application/octet-stream'})],title:name});return true}catch(e){if(e.name!=='AbortError')toast('Sharing is not available for this file. Use Download instead.')}}
 function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 /* Small picture of the first page, or of the image itself. Leaves the icon in place if it cannot be drawn. */
 async function fillThumb(tile,blob,name,password='',box=[104,136]){

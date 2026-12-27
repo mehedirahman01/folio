@@ -1,10 +1,11 @@
 """Safari-engine check using WebKitGTK (Ubuntu: apt install webkit2gtk-driver xvfb; pip install selenium).
 Shares Safari's rendering engine, but is not a substitute for testing on an iPhone. Run under xvfb-run."""
-import base64, glob, io, json, os, time
+import base64, glob, io, os, time
 from PIL import Image, ImageDraw
 from selenium import webdriver
 from selenium.webdriver.webkitgtk.options import Options
 from selenium.webdriver.webkitgtk.service import Service
+SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
 exif = Image.Exif(); exif[0x0112] = 6; out = io.BytesIO(); Image.new('RGB', (400, 200), 'red').save(out, 'JPEG', exif=exif)
 o = Options(); o.binary_location = glob.glob('/usr/lib/*/webkit2gtk*/MiniBrowser')[0]; o.add_argument('--automation')
 d = webdriver.WebKitGTK(options=o, service=Service('/usr/bin/WebKitWebDriver')); d.set_script_timeout(60)
@@ -34,19 +35,21 @@ try:
         while time.time() < end:
             if d.execute_script('return ' + js): return
             time.sleep(.5)
-        d.save_screenshot('/tmp/folio-webkit-fail.png'); raise AssertionError(what)
+        d.save_screenshot(SHOTS + '/folio-webkit-fail.png'); raise AssertionError(what + '. On the page: ' + d.execute_script("const t=x=>(x?.body?.innerText||'').replace(/\\s+/g,' ').slice(-600);let f;try{f=t(frame.contentDocument)}catch(e){f=e.message}return t(document)+' | in the tool: '+f+' | results: '+(window.outs||[]).length+' | errors: '+(window.said||[]).join(' // ').slice(0,1500)"))
     until("!!frame.contentDocument.querySelector('#download-edited-pdf:not(.hidden)')", 'Edit PDF did not open the file');     # The page appears some seconds after the toolbar; the grey "Loading" text is lighter than this limit.
     for _ in range(20):
-        time.sleep(1.5); d.save_screenshot('/tmp/folio-webkit-edit.png'); shot = Image.open('/tmp/folio-webkit-edit.png').convert('L'); w, h = shot.size
+        time.sleep(1.5); d.save_screenshot(SHOTS + '/folio-webkit-edit.png'); shot = Image.open(SHOTS + '/folio-webkit-edit.png').convert('L'); w, h = shot.size
         if sum(shot.crop((int(w * .15), int(h * .3), int(w * .85), int(h * .6))).histogram()[:60]) > 60: break
     else: raise AssertionError('Edit PDF page text is missing')
     fits = d.execute_script("return frame.getBoundingClientRect().bottom<=innerHeight+1&&getComputedStyle(document.querySelector('.pwa-bottom')).display==='none'"); assert fits, 'the tool sits under the phone navigation'
-    d.execute_script("frame.contentDocument.querySelector('#download-edited-pdf').click()"); until("outs.length>0&&outs[0].blob.size>500", 'Edit PDF did not export'); print('ok  Edit PDF draws, fits and exports')
-    d.execute_script("outs.length=0;[...document.querySelectorAll('#edit-modes button')].find(b=>b.textContent==='Change text').click()"); until("!!frame.contentDocument.querySelector('.para-box')", 'Edit text did not open the file'); time.sleep(1); d.save_screenshot('/tmp/folio-webkit-text.png')
+    d.execute_script("const w=frame.contentWindow;window.said=[];w.console.error=(...a)=>{window.said.push(a.map(x=>x?.stack?x+' '+x.stack:x?.reason?JSON.stringify(x):String(x)).join(' '));}"); d.execute_script("frame.contentDocument.querySelector('#download-edited-pdf').click()"); until("outs.length>0&&outs[0].blob.size>500", 'Edit PDF did not export'); print('ok  Edit PDF draws, fits and exports')
+    d.execute_script("outs.length=0;openTool('edit-pdf','Edit PDF',[doc])"); time.sleep(.2); until("!!frame.contentDocument?.querySelector('#download-edited-pdf:not(.hidden)')", 'Edit PDF did not open again')
+    d.execute_script("frame.contentDocument.querySelector('#download-edited-pdf').click()"); until("outs.length>0&&outs[0].blob.size>500", 'Edit PDF did not export right after opening'); print('ok  Edit PDF exports when tapped before the page appears')
+    d.execute_script("outs.length=0;[...document.querySelectorAll('#edit-modes button')].find(b=>b.textContent==='Change text').click()"); until("!!frame.contentDocument.querySelector('.para-box')", 'Edit text did not open the file'); time.sleep(1); d.save_screenshot(SHOTS + '/folio-webkit-text.png')
     d.execute_script("frame.contentDocument.querySelector('#save').click()"); until("outs.length>0&&outs[0].blob.size>500", 'Edit text did not export'); print('ok  Edit text opens and exports')
     # The phone scan flow, with a draft that survives a reload.
     photo = Image.new('RGB', (900, 1200), (70, 56, 44)); draw = ImageDraw.Draw(photo); draw.polygon([(160, 190), (740, 150), (830, 1030), (80, 1070)], fill=(225, 222, 215)); [draw.rectangle([240, 300 + i * 70, 620, 314 + i * 70], fill=(20, 20, 20)) for i in range(9)]; out = io.BytesIO(); photo.save(out, 'JPEG')
     d.execute_script("show('scan');const f=new File([Uint8Array.from(atob(arguments[0]),c=>c.charCodeAt(0))],'p.jpg',{type:'image/jpeg'});scanFlow.open([f,f])", base64.b64encode(out.getvalue()).decode())
-    until("document.querySelectorAll('.scan-card').length===2", 'photos did not become pages'); time.sleep(1); d.save_screenshot('/tmp/folio-webkit-scan.png'); d.refresh(); time.sleep(2); d.execute_script("show('scan')"); until("document.querySelectorAll('.scan-card').length===2", 'the draft was lost')
+    until("document.querySelectorAll('.scan-card').length===2", 'photos did not become pages'); time.sleep(1); d.save_screenshot(SHOTS + '/folio-webkit-scan.png'); d.refresh(); time.sleep(2); d.execute_script("show('scan')"); until("document.querySelectorAll('.scan-card').length===2", 'the draft was lost')
     d.execute_script("[...document.querySelectorAll('button')].find(b=>b.textContent==='Create PDF').click()"); until("!!document.querySelector('.native-results')", 'the scan was not created'); print('ok  scan flow: two photos, draft after reload, PDF')
 finally: d.quit()

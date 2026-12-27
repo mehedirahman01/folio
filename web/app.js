@@ -1,6 +1,7 @@
 'use strict';
 const $=s=>document.querySelector(s), content=$('#content'), frame=$('#tool-frame'), screen=$('#tool-screen');
 const tools=[
+ ['to-pdf','Convert to PDF','Word, Excel, photos, e-books and more'],['from-pdf','Convert from PDF','To Word, Excel, pictures or text'],
  ['merge-pdf','Merge PDF','Join files or only some pages','⊕'],['compress-pdf','Compress PDF','Smaller, or under a size you set','⇲'],['split-pdf','Split PDF','Pages, ranges, odd or even','✂︎'],['image-to-pdf','Images to PDF','Photos to pages, shadows removed','▧'],['ocr-pdf','Extract text','Make scans searchable or copy text','T'],['sign-pdf','Sign PDF','Draw, type or use a photo','~'],['organize-pdf','Organize pages','Reorder and remove','▤'],['word-to-pdf','Word to PDF','Convert documents','W'],['pdf-to-word','PDF to Word','Editable document','↔'],['rotate-pdf','Rotate PDF','Fix page orientation','⟳'],['crop-pdf','Crop PDF','Trim margins','⌗'],['deskew-pdf','Straighten scans','Correct tilted pages','∠'],['protect-pdf','Protect PDF','Add a password','▣'],['pdf-to-jpg','PDF to JPG','Pages as images, three sizes','▧'],['add-watermark','Watermark','Text or logo, once or repeated','◇'],['office-pdf','Office to PDF','Any Office document','W'],['excel-to-pdf','Excel to PDF','Convert spreadsheets','W'],['powerpoint-to-pdf','PowerPoint to PDF','Convert presentations','W'],['office-edit','Edit Office document','Word, Excel and PowerPoint','W'],['share-files','Share files','Send online or nearby','W']
 ];
 const iconPaths={
@@ -40,11 +41,11 @@ const iconPaths={
 };
 function icon(name,cls='ic'){const n=document.createElement('span');n.className=cls;n.setAttribute('aria-hidden','true');n.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[name]||iconPaths.file)+'</svg>';return n}
 document.querySelectorAll('[data-icon]').forEach(n=>n.replaceChildren(...icon(n.dataset.icon).childNodes));
-const toolIcons={'merge-pdf':'layers','compress-pdf':'compress','split-pdf':'split','image-to-pdf':'image','ocr-pdf':'text','sign-pdf':'sign','organize-pdf':'organize','word-to-pdf':'file','excel-to-pdf':'grid','powerpoint-to-pdf':'image','pdf-to-word':'file','pdf-to-jpg':'image','rotate-pdf':'rotate','crop-pdf':'crop','deskew-pdf':'straighten','protect-pdf':'lock','add-watermark':'watermark','office-pdf':'convert','office-edit':'grid','share-files':'share'};
+const toolIcons={'to-pdf':'file','from-pdf':'convert','merge-pdf':'layers','compress-pdf':'compress','split-pdf':'split','image-to-pdf':'image','ocr-pdf':'text','sign-pdf':'sign','organize-pdf':'organize','word-to-pdf':'file','excel-to-pdf':'grid','powerpoint-to-pdf':'image','pdf-to-word':'file','pdf-to-jpg':'image','rotate-pdf':'rotate','crop-pdf':'crop','deskew-pdf':'straighten','protect-pdf':'lock','add-watermark':'watermark','office-pdf':'convert','office-edit':'grid','share-files':'share'};
 tools.forEach(t=>t[3]=toolIcons[t[0]]||'file');
 tools.push(['photo-official','Official photo','Biometric, Indian visa, Bangladesh, custom','person'],['photo-edit','Edit a photo','Crop, turn, light and colour','image'],['photo-background','Remove background','Clear, coloured or blurred','layers'],['photo-resize','Resize a picture','Pixels, format or a size in KB','compress']);
 tools.push(['edit-pdf','Edit PDF','Mark up pages or change text','pen'],['form-filler','Fill in a form','Complete PDF forms','file'],['page-numbers','Page numbers','Number your pages','organize'],['delete-pages','Delete pages','Remove pages you pick','split'],['unlock-pdf','Unlock PDF','Remove a known password','lock'],['n-up-pdf','Pages per sheet','Fit slides on fewer sheets','grid']);
-const mainTools=[...tools];
+const mainTools=tools.filter(t=>!TOOL_ALIAS[t[0]]);
 const groupIcons={'Pages and layout':'organize','Annotate and design':'pen','Convert to PDF':'convert','Convert from PDF':'image','Security and signatures':'lock','Files and repair':'folder'};
 for(const [group,rows] of toolDirectory)for(const [id,name,desc] of rows)tools.push([id,name,desc,groupIcons[group]]);
 function animateView(node){node.classList.remove('view-enter');void node.offsetWidth;node.classList.add('view-enter')}
@@ -54,8 +55,8 @@ function readPrefs(key,fallback){try{const v=JSON.parse(localStorage.getItem(key
 let favs=new Set(readPrefs('folio-favorites',[]));
 const defaultPins=['edit-pdf','merge-pdf','compress-pdf','image-to-pdf'];
 let pins=readPrefs('folio-pinned-tools',defaultPins), recentTools=readPrefs('folio-recent-tools',[]);
-/* Edit PDF replaced the separate note and text editors; keep old pins working. */
-const withoutOldEditors=list=>[...new Set(list.map(x=>x==='pdf-editor'||x==='edit-pdf-text'?'edit-pdf':x))];pins=withoutOldEditors(pins);recentTools=withoutOldEditors(recentTools);
+/* Some tools were joined into one; keep old pins working. */
+const withoutOldTools=list=>[...new Set(list.map(x=>x==='pdf-editor'||x==='edit-pdf-text'?'edit-pdf':toolTarget(x)))];pins=withoutOldTools(pins);recentTools=withoutOldTools(recentTools);
 let pinMode=false, onlyFavorites=false, sortBy='recent', syncData=null;
 const PHOTO_TOOLS={'photo-official':'official','photo-edit':'edit','photo-background':'background','photo-resize':'size'};
 function savePrefs(){localStorage.setItem('folio-pinned-tools',JSON.stringify(pins));localStorage.setItem('folio-recent-tools',JSON.stringify(recentTools))}
@@ -94,7 +95,7 @@ function title(title,sub){const h=el('h1','heading',title);content.append(h,el('
 function section(name,action){const d=el('div','section-head');d.append(el('h2','',name));if(action)d.append(action);content.append(d)}
 /* Kept by reference: the message moves into the window on top, and that window may be removed with it. */
 const toastBox=$('#toast');
-function toast(t,success=false,undo=null){const a=toastBox;const modal=[...document.querySelectorAll('dialog[open]')].pop();(modal||document.body).append(a);a.replaceChildren();if(success)a.append(icon('check'));a.append(el('span','',t));if(undo)a.append(button('Undo',()=>{a.hidden=true;undo()},'toast-undo'));a.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>a.hidden=true,undo?8000:4500)}
+function toast(t,success=false,undo=null,label='Undo'){const a=toastBox;const modal=[...document.querySelectorAll('dialog[open]')].pop();(modal||document.body).append(a);a.replaceChildren();if(success)a.append(icon('check'));a.append(el('span','',t));if(undo)a.append(button(label,()=>{a.hidden=true;undo()},'toast-undo'));a.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>a.hidden=true,undo?8000:4500)}
 function size(n){return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB'}
 async function refresh(){try{const r=await fetch('/workspace-api/state',{cache:'no-store'});if(!r.ok)throw Error('Workspace unavailable');const next=await r.json();const changed=JSON.stringify(next)!==JSON.stringify(state);state=next;if(folder&&!state.folders.includes(folder))folder='';if(screen.hidden&&changed&&!trashMode)render()}catch(e){toast(e.message)}}
 async function request(path,body=null){const r=await fetch(path,{method:'POST',headers:{'X-Workspace-Token':state.token},body});const data=await r.json();if(!r.ok)throw Error(data.error||'Operation failed');return data}
@@ -109,7 +110,16 @@ async function openFileTool(f,id,name){try{const r=await fetch('/workspace-api/f
 /* Edit PDF is two upstream editors behind one switch: marking up pages, and changing the text already there. */
 const editModes=[['edit-pdf','Mark up'],['edit-pdf-text','Change text']];let editFile=null,editExported=false;
 for(const [id,label] of editModes)$('#edit-modes').append(button(label,()=>{if(active===id)return;if(editFile&&!editExported&&!confirm('Changes you have not exported yet will be lost. Switch anyway?'))return;openTool(id,'Edit PDF',editFile?[editFile]:[])},''));
-function openTool(id,name,files=[],advanced=false){if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;editExported=!!files.length;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;screen.hidden=false;animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files);return}pending=files;frame.src='/'+id+'.html';}
+/* Pages of the engine that take several files, that need no file or two different ones, and that want something other than a PDF. */
+const TAKES_MANY=new Set(['pdf-multi-tool','alternate-merge','reverse-pages','bates-numbering','extract-images','pdf-to-svg','pdf-to-pdfa','prepare-pdf-for-ai','flatten-pdf','extract-attachments','pdf-to-zip','rasterize-pdf','font-to-outline','linearize-pdf','unlock-pdf','pdf-to-json','repair-pdf','psd-to-pdf','json-to-pdf','email-to-pdf']);
+const OPENS_EMPTY=new Set(['overlay-pdf','compare-pdfs','form-creator','markdown-to-pdf','pdf-workflow']);
+const PAGE_TYPES={'psd-to-pdf':['psd'],'json-to-pdf':['json'],'email-to-pdf':['eml','msg'],'pdf-multi-tool':['pdf','jpg','jpeg','png','webp','heic','heif','bmp','gif','tif','tiff','svg']};
+function pickFirst(id,name){
+ const root=$('#native-workbench'),shell=el('div','native-shell'),head=el('div','native-heading'),text=el('div'),tool=tools.find(t=>t[0]===id);text.append(el('h1','',name),el('p','muted',tool?tool[2]+'.':''));head.append(text);
+ shell.append(head,filePicker({types:PAGE_TYPES[id]||['pdf'],multi:TAKES_MANY.has(id),collect:true,take:files=>openTool(id,name,files,true)}));
+ root.replaceChildren(shell);root.dataset.step='pick';root.hidden=false;frame.src='about:blank';frame.hidden=$('#open-tab').hidden=$('#tool-title').hidden=$('#edit-modes').hidden=true
+}
+function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;editExported=!!files.length;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;screen.hidden=false;animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;frame.src='/'+id+'.html';}
 frame.addEventListener('load',()=>{let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&frame.src.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===frame.src.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.kind==='folio-command'){openPalette();return}if(e.data?.kind==='folio-selected'){if(e.data.files?.[0] instanceof File){editFile=e.data.files[0];editExported=false;outputPick++}return}if(e.data?.kind==='folio-output'&&e.data.blob instanceof Blob){addOutput(e.data);if(/\.pdf$/i.test(e.data.name)){editFile=new File([e.data.blob],e.data.name,{type:'application/pdf'});editExported=true}}else if(e.data?.kind==='folio-input-failed'){toast('This tool needs manual file selection. Download the file from your library and select it.')}})
 /* Results of the bundled tools. Some tools hand over several files, one after the other. */
@@ -158,12 +168,12 @@ function render(){if(trashMode&&current==='library'&&!filter){showTrash();return
  if(current==='tools'){drawTools();return}
  if(current==='more'){drawMoreTools();return}
  if(current==='library'){drawFiles();return}
- if(current==='scan'){title('Scan & import','Photograph paper and turn it into a clean PDF.');content.append(scanFlow.root);scanFlow.restore();return}
+ if(current==='scan'){title('Scan','Photograph paper and turn it into a clean PDF.');content.append(scanFlow.root);scanFlow.restore();return}
  title('Connected documents','Use a shared folder instead of building another cloud service.');const cards=el('div','cardlist');cards.append(syncCard());for(const [h,desc,href,label] of [['Set up shared folder','Install Syncthing on Windows or Mac and configure it to synchronize the workspace folder below. The app reads that folder directly.','https://syncthing.net/downloads/','Get Syncthing'],['iPhone and Android','Use a compatible mobile client such as Synctrain or SyncUp. Import scans into the shared folder. iOS sync may run only while the client is open or during scheduled background windows.','https://docs.syncthing.net/users/contrib.html','Mobile clients'],['Quick transfers','LocalSend is an optional companion for one-off transfers across devices. It does not keep folders synchronized.','https://localsend.org/','Get LocalSend']]){const p=el('div','panel');p.append(el('h3','',h),el('p','',desc));const a=el('a','',label+' ↗');a.href=href;a.target='_blank';a.rel='noopener noreferrer';p.append(a);cards.append(p)}const p=el('div','panel');p.append(el('h3','','Your workspace folder'),el('p','path',state.library),button('Copy folder path',async()=>{try{await navigator.clipboard.writeText(state.library);toast('Copied folder path')}catch{toast('Select and copy the path manually')}}));cards.append(p);content.append(cards)
 }
 $('#import-input').onchange=e=>{importFiles([...e.target.files]);e.target.value=''};$('#scan-input').onchange=$('#camera-input').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)scanFlow.open(files)};
 if(innerWidth<=700)$('#search').placeholder='Find a tool or file';
-$('#global-import').onclick=()=>$('#import-input').click();document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));
 $('#search').oninput=e=>{trashMode=false;filter=e.target.value.trim();if(!screen.hidden){resetNative();screen.hidden=true;frame.src='about:blank';content.hidden=false}render()};
 const palette=$('#palette'), paletteInput=$('#palette-input'), paletteResults=$('#palette-results');
 let paletteItems=[], paletteIndex=0, paletteReturn=null;
@@ -171,7 +181,7 @@ function downloadFile(f){return downloadBrowserFile(f)}
 function drawPalette(){
  const q=paletteInput.value.trim();paletteResults.replaceChildren();paletteItems=[];paletteIndex=0;
  const add=(label,kind,ico,fn)=>{const b=button('',()=>{palette.close();fn()},'palette-item');b.append(icon(ico),el('span','result-label',label),el('small','',kind));paletteItems.push(b);paletteResults.append(b)};
- if(!q){paletteResults.append(el('div','palette-group','Quick actions'));add('Import documents','Action','plus',()=>$('#import-input').click());add('Scan & import','Action','scan',()=>show('scan'))}
+ if(!q){paletteResults.append(el('div','palette-group','Quick actions'));add('Add files','Action','plus',()=>$('#import-input').click());add('Scan a document','Action','scan',()=>show('scan'))}
  const found=q?findTools(q):[];if(found.length){paletteResults.append(el('div','palette-group','Tools'));found.forEach(t=>add(t.label,t.note,t.icon,t.run))}
  const docs=state.files.filter(f=>!q||f.path.toLowerCase().includes(q.toLowerCase())).slice(0,8);
  if(docs.length){paletteResults.append(el('div','palette-group','Documents'));docs.forEach(f=>add(f.name,'Preview','file',()=>openPreview(f)))}
@@ -206,5 +216,5 @@ function deviceSettings(){
 function updateTheme(){const dark=document.documentElement.classList.contains('dark');$('#theme').replaceChildren(icon(dark?'sun':'moon'),el('span','',dark?'Light mode':'Dark mode'));$('#theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
 $('#theme').onclick=()=>setTheme(document.documentElement.classList.contains('dark')?'light':'dark');
 setTheme(localStorage.getItem('folio-theme')||'');
-refresh().then(()=>setTimeout(forgetOldCovers,4000));show('home');
+refresh().then(()=>setTimeout(forgetOldCovers,4000));show('home');arrivals.start();
 setInterval(()=>{if(screen.hidden&&!document.hidden)refresh()},12000);

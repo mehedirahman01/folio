@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Checks for Folio's code. Folio itself needs nothing from here.",
+  "devDependencies": { "eslint": "10.17.0", "globals": "17.15.1", "typescript": "7.1.2" }
+}

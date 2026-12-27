@@ -2,8 +2,9 @@
 """Collect the photo engine (background removal and face finder) for build_pwa.py --photo-engine.
 Everything comes from pinned, checked downloads and is served from the Folio site itself.
 Usage: tools/photo_engine.py OUT"""
-import hashlib, io, sys, tarfile, urllib.request
+import hashlib, io, sys, tarfile
 from pathlib import Path
+from download import download
 NPM = 'https://registry.npmjs.org/'
 SOURCES = {
  NPM + 'onnxruntime-web/-/onnxruntime-web-1.20.1.tgz': ('0a38facf0672dfaaeaf352e8a9f44533732b60b4af93b9dd507fe7c2d2be437b', {'package/dist/ort.wasm.min.mjs': 'ort.wasm.min.mjs', 'package/dist/ort-wasm-simd-threaded.mjs': 'ort-wasm-simd-threaded.mjs', 'package/dist/ort-wasm-simd-threaded.wasm': 'ort-wasm-simd-threaded.wasm'}),
@@ -21,9 +22,8 @@ Apache License 2.0: see APACHE-2.0.txt
 out = Path(sys.argv[1])
 if out.exists(): raise SystemExit('Choose a new folder: ' + str(out))
 out.mkdir(parents=True)
-def get(url): return urllib.request.urlopen(url, timeout=120).read()
 for url, (sha, wanted) in SOURCES.items():
-    data = get(url); found = hashlib.sha256(data).hexdigest()
+    data = download(url); found = hashlib.sha256(data).hexdigest()
     if found != sha: raise SystemExit(f'{url}: checksum {found} is not the expected one')
     if isinstance(wanted, str): (out / wanted).write_bytes(data); continue
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:

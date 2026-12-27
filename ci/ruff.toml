@@ -1,0 +1,4 @@
+# Only rules that point to real mistakes; the compact style of this project is intended.
+target-version = "py311"
+[lint]
+select = ["F", "E9", "B006", "B008", "PLE", "S102", "S301", "S302", "S305", "S306", "S307", "S313", "S323", "S501", "S506", "S602", "S605"]

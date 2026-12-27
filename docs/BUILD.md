@@ -32,6 +32,7 @@ The script removes the original site's visitor statistics and external addresses
 if the upstream files have changed in a way it does not know. It lists its changes in `office-editor/FOLIO-CHANGES.txt`.
 
 After a change to the Office editor or the apps, publish the site first, then write their new checksums to `tools/parts.sha256`.
+`libs/sheetjs/xlsx.full.min.js` is missing there on purpose: `build_pwa.py` makes it from BentoPDF's newer copy.
 
 ## Windows and Android apps
 
@@ -45,20 +46,14 @@ so keep the key safe and never commit it.
 
 ## Tests
 
-The tests need the packages in `requirements-dev.txt`. Run them against `wrangler pages dev`, which behaves like
-Cloudflare Pages; `serve_pwa.py` does not reproduce its redirects.
+    tools/run_tests.py critical                      # what must always work, about a minute
+    tools/run_tests.py full                          # everything; full 1/4 to full 4/4 are equal shares
+    tools/run_tests.py only scan "photo_test undo"   # by name; "list" shows all names
+    tools/check.py                                   # mistakes in the code, secrets, database rules, Drive connection, known security holes
 
-    npx wrangler pages dev dist-web --port 8788
-    export FOLIO_URL=http://127.0.0.1:8788             # CHROMIUM_PATH=... if Playwright's own Chromium is not installed
-    python tests/smoke.py
-    python tests/office_smoke.py
-    python tests/launch_test.py                        # all sections, or name some: launch_test.py sync cloud
-    python tests/security_test.py folio                # hostile files; also: headers, and pages 1/4 to pages 4/4
-    python tests/office_guard_test.py page
-    python tests/office_editor_test.py                 # needs the Office editor
-    python tests/photo_test.py                         # needs the photo engine
-    xvfb-run python tests/webkit_test.py               # WebKitGTK on Ubuntu
-    node tests/drive_test.mjs                          # the Drive connection
-    tests/db/run.sh                                    # database access rules, needs PostgreSQL
+`run_tests.py` needs a build in `dist-web` and the packages in `requirements-dev.txt`, and starts its own server with `wrangler pages dev`,
+which behaves like Cloudflare Pages. Output and pictures are in `test-results`. Set `CHROMIUM_PATH` if Playwright's own Chromium is not
+installed. The Safari-engine test needs Ubuntu with `webkit2gtk-driver` and `xvfb`. `check.py` runs on Linux and needs Node.js,
+`npm ci --prefix ci` and PostgreSQL. A new test file or section is found by itself.
 
 The tests use stand-ins for Supabase and Google and need no account.

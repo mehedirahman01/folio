@@ -2,7 +2,7 @@
 // verifies the user's Supabase access token. Google returns to GET, which only forwards the
 // code to the web app that started the link; the app finishes with an authenticated POST, so a
 // link started by one Folio account can never attach another person's Drive to it.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 const env=(k:string)=>{const v=Deno.env.get(k);if(!v)throw new Error("Missing configuration");return v};
 const sb=()=>createClient(env("SUPABASE_URL"),env("SUPABASE_SERVICE_ROLE_KEY"),{auth:{persistSession:false}});
 // Only the files that Folio itself creates.

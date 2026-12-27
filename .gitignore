@@ -17,6 +17,7 @@ dist-web*/
 /office-editor/
 /photo-engine/
 /apps-out/
+/test-results/
 *.zip
 *.apk
 *.exe

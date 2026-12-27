@@ -1,0 +1,8 @@
+# All rules that come with Gitleaks, plus what is known to be public.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Supabase's publishable key is made to be in every browser; the access rules in the database protect the data"
+regexTarget = "match"
+regexes = ['''sb_publishable_[A-Za-z0-9_-]+''']

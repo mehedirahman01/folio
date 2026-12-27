@@ -1,0 +1,42 @@
+name: Full tests
+# Reviewed copy of .github/workflows/full-tests.yml in the public repository. The two must be identical, or nothing can be promoted or published.
+# It holds no secret, can only read, and starts only from branches that the owner writes to.
+on:
+  push:
+    branches: [staging]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: full-${{ github.sha }}-${{ github.event_name }}
+jobs:
+  test:
+    name: Part ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: "3.13" }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: parts
+          key: parts-${{ hashFiles('tools/parts.sha256', 'tools/fetch_engine.py', 'tools/photo_engine.py') }}
+      - name: Prepare
+        run: |
+          (python3 -m pip install -q -r requirements-dev.txt && python3 -m playwright install --with-deps --only-shell chromium && sudo apt-get install -y -qq webkit2gtk-driver xvfb > /dev/null) &
+          tools/dev.sh build > /dev/null &
+          failed=0; for job in $(jobs -p); do wait "$job" || failed=1; done; exit $failed
+      - run: python3 tools/run_tests.py full ${{ matrix.part }}
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "test-results-${{ strategy.job-index }}", path: test-results, retention-days: 7 }

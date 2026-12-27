@@ -1,10 +1,11 @@
 """Photo tools: official photos (alignment, checks, sizes, print sheets), editing and background removal.
-Needs a build made with --photo-engine. FOLIO_URL points to it. Usage: photo_test.py [official|india|bangladesh|editor|background|offline ...]
+Needs a build made with --photo-engine. FOLIO_URL points to it. Usage: photo_test.py [official|india|bangladesh|editor|background|offline|undo|kept ...]
 The test portrait is NASA's public domain picture of Eileen Collins."""
 import base64, io, os, sys
 from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright, expect
+expect.set_options(timeout=40000)
 URL = os.environ.get('FOLIO_URL', 'http://127.0.0.1:8788').rstrip('/')
 PORTRAIT = Image.open(Path(__file__).parent / 'data/portrait-nasa-public-domain.jpg').convert('RGB')
 
@@ -70,7 +71,24 @@ def background(pw):
     a.button('Save').click(); expect(a.page.locator('.office-title span')).to_have_text('Saved as me-edited.jpg'); a.done()
 def offline(pw):
     a = App(pw); a.put('me.jpg', jpg(PORTRAIT)); a.official('me.jpg', 'europe'); a.button('Save').click(); a.button('← Back').click(); a.context.set_offline(True); a.page.reload(); a.page.wait_for_function("typeof state!=='undefined'&&state.files.length"); a.official('me.jpg', 'india'); assert 'Eyes are 30 mm' in a.report() and 'replaced by Folio' in a.report(); a.download(); a.browser.close()
+def undo(pw):
+    a = App(pw); a.put('me.jpg', jpg(PORTRAIT)); a.edit('me.jpg'); p = a.page;
+    a.button('Turn right').click(); p.wait_for_timeout(450); a.button('Square').click(); p.wait_for_timeout(450); a.field('Brightness').fill('60'); p.wait_for_timeout(450); a.button('Undo').click(); assert a.field('Brightness').input_value() == '0'; a.button('Undo').click(); expect(a.button('Free')).to_have_attribute('aria-pressed', 'true'); a.button('Redo').click(); expect(a.button('Square')).to_have_attribute('aria-pressed', 'true')
+    p.locator('.photo-studio').press('Control+z'); expect(a.button('Free')).to_have_attribute('aria-pressed', 'true'); a.button('Reset all').click(); expect(a.button('Undo')).to_be_enabled(); a.button('Remove').click(); expect(a.button('Remove')).to_have_attribute('aria-pressed', 'true', timeout=40000)
+    clear = lambda x, y: Image.open(io.BytesIO(a.download()[0])).getpixel((x, y))[3]; a.button('Erase').click(); p.wait_for_timeout(450); b = p.locator('.photo-holder').bounding_box(); at = lambda x, y: (b['x'] + b['width'] * x / 512, b['y'] + b['height'] * y / 512)
+    for y in (120, 180): p.mouse.move(*at(190, y)); p.mouse.down(); p.mouse.move(*at(260, y), steps=4); p.wait_for_timeout(500); p.mouse.move(*at(280, y), steps=2); p.mouse.up(); p.wait_for_timeout(450)
+    r, g, _ = p.evaluate("([x,y])=>{const c=document.querySelector('.photo-view');return [...c.getContext('2d').getImageData(c.width*x/512,c.height*y/512,1,1).data].slice(0,3)}", [225, 120]); assert r > g + 60, (r, g)
+    assert clear(225, 120) < 10 and clear(225, 180) < 10; a.button('Undo').click(); assert clear(225, 120) < 10 and clear(225, 180) > 245; a.button('Undo').click(); assert clear(225, 120) > 245; a.button('Redo').click(); assert clear(225, 120) < 10
+    a.field('Enlarge').fill('4'); big = p.locator('.photo-holder').bounding_box(); assert abs(big['width'] / b['width'] - 4) < .05; p.mouse.move(*at(256, 256)); p.mouse.down(); p.mouse.up(); p.wait_for_timeout(450); assert clear(256, 256) < 10; a.button('Off').click(); assert abs(p.locator('.photo-holder').bounding_box()['width'] - b['width']) < 1; a.done()
+def kept(pw):
+    a = App(pw, phone=True); p = a.page; p.set_default_timeout(40000); a.put('me.jpg', jpg(PORTRAIT)); a.edit('me.jpg', 'background'); expect(a.button('Remove')).to_have_attribute('aria-pressed', 'true'); a.button('Mirror').click(); a.button('Erase').click(); b = p.locator('.photo-holder').bounding_box(); p.mouse.click(b['x'] + b['width'] * 287 / 512, b['y'] + b['height'] * 120 / 512); p.wait_for_timeout(1200)
+    first = Image.open(io.BytesIO(a.download()[0])); assert first.getpixel((287, 120))[3] < 10; p.mouse.click(b['x'] + b['width'] * 287 / 512, b['y'] + b['height'] * 180 / 512); p.wait_for_timeout(1200); p.reload(); p.locator('.unfinished-home .line-row').click(); expect(a.button('Remove')).to_have_attribute('aria-pressed', 'true'); expect(a.button('Undo')).to_be_enabled()
+    again = Image.open(io.BytesIO(a.download()[0])); assert again.getpixel((287, 120))[3] < 10 and again.getpixel((287, 180))[3] < 10 and again.getpixel((225, 260))[3] > 245; a.button('← Back').click(); p.wait_for_timeout(500); assert p.evaluate("getMeta('unfinished').then(x=>Object.keys(x||{}).length)") == 0
+    a.official('me.jpg', 'india'); a.button('Print sheet, photo').click(); a.field('Zoom').fill('10'); p.wait_for_timeout(1200); a.button('← Back').click(); p.get_by_text('Kept for a day').wait_for(); p.evaluate("show('photo-official')"); p.get_by_role('button', name='Continue').click(); expect(a.button('Save')).to_be_enabled(); assert a.field('Zoom').input_value() == '10'; expect(a.button('Print sheet, photo')).to_have_attribute('aria-pressed', 'true'); assert p.get_by_label('Indian visa photo').is_checked()
+    a.button('Save').click(); expect(p.locator('.office-title span')).to_have_text('Saved as me-indian-visa-photo-sheet.jpg'); p.wait_for_timeout(400); assert p.evaluate("getMeta('unfinished').then(x=>Object.keys(x||{}).length)") == 0
+    if os.environ.get('FOLIO_SHOTS'): a.button('← Back').click(); a.edit('me.jpg', 'background'); expect(a.button('Remove')).to_have_attribute('aria-pressed', 'true'); a.button('Erase').click(); b = p.locator('.photo-holder').bounding_box(); p.mouse.click(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); p.wait_for_timeout(700); p.screenshot(path=os.environ['FOLIO_SHOTS'] + '/brush.png')
+    a.done()
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        for name in sys.argv[1:] or ['official', 'india', 'bangladesh', 'editor', 'background', 'offline']: globals()[name](pw); print(name, 'passed', flush=True)
+        for name in sys.argv[1:] or ['official', 'india', 'bangladesh', 'editor', 'background', 'offline', 'undo', 'kept']: globals()[name](pw); print(name, 'passed', flush=True)

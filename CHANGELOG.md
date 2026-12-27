@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.13
+
+- Excel and PowerPoint have the short toolbar on phones too, with sum, wrap text and add slide.
+- Fix: with an iPhone's keyboard open, Folio's own page showed below the editor. The editor now covers the whole screen.
+- While writing on a phone the short toolbar replaces the full menus; they return when the keyboard closes.
+- Fix: new Word and PowerPoint files started with a Chinese font and Chinese names inside. They now start with Calibri, left-aligned.
+- Security: "Validate signature" called a forged signer trusted if an ordinary certificate had been used to issue another one in a certain way. Now it says "Not in trust chain".
+- Security: a manipulated CSV or certificate file could freeze the tool that opened it. Six libraries are now newer than in BentoPDF 2.8.12: DOMPurify 3.5.2, Papa Parse 5.7.1, node-forge 1.4.5, es-toolkit 1.53.2, fast-xml-parser 5.12.1 and i18next 26.7.2. The Office editor reads tables with SheetJS 0.20.3.
+- Folio that stays open for days looks for a new version by itself. The offline download renews itself after an update.
+- Fix: a quick tap on Download in Edit PDF failed while the file was still being opened.
+- Fix: letters written as numbers in XML files (&#252;) came out as text in XML to PDF.
+
+## 1.12
+
+- One "Convert to PDF" for nearly every file, also several kinds at once, joined into one PDF if you like. "Convert from PDF" makes Word, Excel, pictures or text. The old names still work in search.
+- One way to add files, the same in every tool: from Folio, from the device, or with the camera. The Import button at the top and "Import scanned PDF" are gone.
+- Unfinished work is kept on the device: "Continue where you left off" or start new. A tool is empty again after a finished result.
+- Undo, redo and reset in the photo editor, the scanner and page lists. The outline brush has a size, zoom and a coloured overlay.
+- Removing a photo's background leaves less of trees and other things behind the person, and no green edge.
+- A number on Share and a short message when someone has sent you a file.
+- Word on a phone: a short toolbar and text large enough to read. "All menus" brings back the rest.
+- Google is the only way to sign in; the hidden email form is removed.
+- Fix: Bangla in Word, Excel and text files became empty boxes in the PDF.
+- Fix: CSV files never finished converting.
+- Not offered for conversion any more: Pages, Visio, Publisher, Works and WordPerfect files, because they failed or never finished. Folio says how to save them in another format.
+
 ## 1.11
 
 - New address: https://foliospace.pages.dev. The Windows and Android apps open it as well.

@@ -3,7 +3,7 @@
 Usage: office_editor.py path/to/document path/to/output
 Keeps only the Word, Excel and PowerPoint editors, removes the visitor statistics and external addresses of the
 original site, and packs the converter as gzip so that it works on any static host. Licences and notices are kept."""
-import gzip, json, re, shutil, subprocess, sys
+import gzip, re, shutil, subprocess, sys
 from pathlib import Path
 source, out = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
 dist = source / 'dist'

@@ -60,3 +60,5 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--f-ac
 .folio-embedded :is(.btn-gradient,button.bg-indigo-600,button.bg-indigo-500):not(input){border-radius:27px!important;min-height:50px}
 .folio-embedded #tool-uploader :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){border-radius:14px!important}
 #loader-modal>div,#alert-modal>div,#warning-modal>div{border-radius:26px!important}
+/* The file was chosen in Folio already; the page's own box returns when the list is emptied. */
+.folio-embedded body:has(#file-display-area:not(:empty)) #drop-zone{display:none}

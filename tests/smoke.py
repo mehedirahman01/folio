@@ -1,6 +1,5 @@
 """Static PWA browser test, no Python API or actual external account."""
-import os,io,json,zipfile,tempfile,base64
-from pathlib import Path
+import os,io,zipfile,base64
 from playwright.sync_api import sync_playwright
 from PIL import Image
 BASE=os.getenv('FOLIO_URL','http://127.0.0.1:8898')

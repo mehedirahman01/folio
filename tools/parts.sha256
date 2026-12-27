@@ -359,7 +359,6 @@ e51f3115ec805e56874f6ef293354c1840e6d513d46839d82e6cb816c36c3466  8930  office-e
 6eb8765c28f78330321d98a8c98b9995ddefccf2e502ba9e3dfb30795b1e5a6a  604  office-editor/icons/document-maskable.svg
 3064595e70e77ee193a5fea61e156ed3fa9ba7aa6e7382986773fafcb5c0cc82  548  office-editor/icons/document.svg
 a5656a264058ba7d8106c1fdcea2ca93871d02b66ada92a9fd04b63cb918afbb  1451  office-editor/libs/sheetjs/convert.worker.js
-d55634e13adc6b5070ce66af4c679318a332099158d0e54d3f87746f688eac19  1308353  office-editor/libs/sheetjs/xlsx.full.min.js
 94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d  1078  office-editor/licenses/llama-cpp-MIT.txt
 5866e3bd7e3cbd3f7c8bea6efd8a1e7fa7cc8de68c30f428aff7c6584a0fb720  1071  office-editor/licenses/wllama-MIT.txt
 dad645649480e94e0cbf5ef94c034217c144d6aac77bede26524aa68482754f1  22  office-editor/plugins.json

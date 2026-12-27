@@ -2,6 +2,31 @@
 
 Newest version first.
 
+## Security repairs, to be published with 1.13
+
+`tests/repaired_test.py`, run in Chromium against 1.12's engine and against the repaired build:
+
+| Attack | Before | After |
+|---|---|---|
+| A signer whose certificate was issued by an ordinary certificate (CVE-2026-119190) | "Valid Signature", "Trusted" | "Not in trust chain" |
+| CSV with 1.5 million quoted lines, 6 MB (CVE-2026-127056) | stopped after 20 s | 0.4 s |
+| 12 KB of broken PEM text (CVE-2026-118779) | 0.9 s, and rising steeply with the size | 1 ms |
+| P12 key from zero rounds (CVE-2026-118782) | a known key, whatever the password | refused |
+| 200 bit strings inside each other (CVE-2026-119191) | all opened | only the first level |
+| Text template inside a cleaned page (CVE-2026-144292) | survives | removed |
+
+Normal use still works: CSV to PDF with umlauts and Bangla, signing with a P12 and a PEM file, a wrong password, checking a signature, a changed
+file, a real chain of three certificates. Not tried: certificates from real issuers.
+
+es-toolkit (CVE-2026-144776): its faulty function was never in the site. The old es-toolkit is gone all the same; 17 kinds of diagrams look the
+same as before.
+
+- A table prepared to freeze the Office editor (CVE-2024-22363, its own SheetJS 0.20.1): stopped after 20 s before, 50 ms now.
+- `tests/update_test.py` with the real 1.12 as the older version, in Chromium: after opening Folio again or opening a tool, only files of the new
+  version are used and stored; the offline download renews itself and works without internet. Not tried: Safari and a real iPhone.
+- Edit PDF, WebKit: tapping Download before the file was open failed in most tries ("Document ... not found"), after the repair 24 of 24 worked. The
+  failure on GitHub showed the same message on the page; that it had this cause is very likely, not proven.
+
 Checked with Chromium and with WebKitGTK (Safari's engine) on Linux, on the finished build served by `wrangler pages dev`:
 
 - `tests/launch_test.py` (all sections, including the new `everyday`), `smoke.py`, `office_smoke.py`, `webkit_test.py`, `drive_test.mjs`.
@@ -11,6 +36,18 @@ Checked with Chromium and with WebKitGTK (Safari's engine) on Linux, on the fini
 
 Not tested: a real iPhone, a real Android phone and a real Windows PC. `Folio.exe` has unit tests only. The face check is a guide and does not replace the office.
 
+
+## Added in v1.13
+
+- `office_editor_test.py sheetbar`, `slidebar`: what the short toolbar does is in the saved file. `keyboard`: a simulated iPhone keyboard that lies over the page; the editor covers the screen, the cursor stays visible, the full menus make room. `western`: no Chinese in new files, in three languages. `offline` also starts a new document.
+- Reported by Jim on a real iPhone in 1.12. Not checked: the fix on a real iPhone.
+
+## Added in v1.12
+
+- `launch_test.py` has new sections: `unfinished` (work kept, continued, cleared, no passwords stored), `convert` (all kinds into one PDF, Bangla, CSV, from PDF) and `choose` (the same way to add files everywhere). `cloud` covers the new-file number and message.
+- `office_editor_test.py toolbar`: formatting from the short phone toolbar is in the saved file, 360 px wide; all menus stay reachable; computers keep the usual menus.
+- Background removal was compared on 25 composites with leaves and 9 real photos: wrong pixels fell from 5.8 to 2.6 and from 1.3 to 0.6 per thousand. It takes about 1.3 seconds longer. Something that touches the head can still remain; the brush removes it.
+- Not checked: XPS, MOBI, PSD, email and CBR files (no samples); the number on the app icon; the toolbar with a real phone keyboard; any real iPhone, Android phone or Windows PC.
 
 ## Added in v1.11
 

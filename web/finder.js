@@ -26,6 +26,8 @@ const FINDER_WORDS={
  'pdf-to-png':'export pages png image picture bild',
  'pdf-to-excel':'excel xlsx table spreadsheet tabelle এক্সেল',
  'pdf-to-text':'text txt plain klartext',
+ 'to-pdf':'convert turn into make word excel powerpoint text epub ebook book csv table umwandeln konvertier রূপান্তর convert',
+ 'from-pdf':'convert turn into word excel picture text editable umwandeln konvertier রূপান্তর convert',
  'office-pdf':'office odt ods odp rtf',
  'protect-pdf':'protect password lock encrypt secure secret safe passwort schütz sperr verschlüssel sicher geheim পাসওয়ার্ড লক সুরক্ষা password lock',
  'unlock-pdf':'unlock decrypt locked open entsperr entschlüssel passwort password আনলক পাসওয়ার্ড unlock password',
@@ -103,5 +105,6 @@ function findTools(query,limit=8){
   if(hits)score*=.6+.4*hits/asked.length;if(score&&!e.main)score*=.72;if(score)add(e.id,score)
  }
  const ranked=entries.filter(e=>scores.has(e.id)).map(e=>({...e,score:scores.get(e.id)})).sort((a,b)=>b.score-a.score),top=ranked[0]?.score||0;
- return top<.55?[]:ranked.filter(e=>e.score>=top*.38).slice(0,limit)
+ /* Several names can lead to the same tool: the best fitting one is enough. */
+ const seen=new Set();return top<.55?[]:ranked.filter(e=>{if(e.score<top*.38||seen.has(toolTarget(e.id)))return false;seen.add(toolTarget(e.id));return true}).slice(0,limit)
 }

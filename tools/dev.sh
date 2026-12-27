@@ -14,5 +14,5 @@ build() {
   if [ -f cloud-config.json ]; then config=cloud-config.json; fi
   python3 build_pwa.py --engine "$parts/engine" --office-editor "$parts/office-editor" --photo-engine "$parts/photo-engine" --apps "$parts/apps" --cloud-config "$config" --out "$out"
 }
-serve() { echo "http://127.0.0.1:${1:-8788}/workspace/"; CI=1 WRANGLER_SEND_METRICS=false npx --yes wrangler@4 pages dev dist-web --port "${1:-8788}" --ip 127.0.0.1; }
+serve() { echo "http://127.0.0.1:${1:-8788}/workspace/"; CI=1 WRANGLER_SEND_METRICS=false npx --yes wrangler@4.177.0 pages dev dist-web --port "${1:-8788}" --ip 127.0.0.1; }
 case ${1:-both} in build) build "${2:-}";; serve) serve "${2:-}";; both) build; serve;; *) sed -n 2,7p "$0"; exit 1;; esac

@@ -6,22 +6,16 @@ Usage: tools/fetch_parts.py [PARTS]   (default: parts/)
   office-editor  the finished build, from the published site (building it takes long, see docs/BUILD.md)
   apps           Folio.exe and the signed Folio.apk, from the published site
 Files from the site are checked against tools/parts.sha256. FOLIO_PARTS_SITE names another site that has them."""
-import hashlib, os, shutil, subprocess, sys, time, urllib.parse, urllib.request
+import hashlib, os, shutil, subprocess, sys, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from download import download
 TOOLS = Path(__file__).resolve().parent
 SITE = os.getenv('FOLIO_PARTS_SITE', 'https://foliospace.pages.dev').rstrip('/')
 CHUNK, WHOLE = 8 * 1024 * 1024, 20 * 1024 * 1024  # build_pwa.py publishes larger files in pieces of 8 MiB
 WHERE = {'office-editor': 'office-editor', 'apps': 'downloads'}
 
-def get(path):
-    for attempt in range(4):
-        try:
-            request = urllib.request.Request(SITE + '/' + urllib.parse.quote(path), headers={'User-Agent': 'folio-build'})
-            return urllib.request.urlopen(request, timeout=120).read()
-        except Exception as error:
-            if attempt == 3: raise SystemExit(f'{SITE}/{path}: {error}')
-            time.sleep(2 ** attempt)
+def get(path): return download(SITE + '/' + urllib.parse.quote(path))
 
 def from_site(part, out):
     """All or nothing: the folder gets its name only when every file is there and right."""

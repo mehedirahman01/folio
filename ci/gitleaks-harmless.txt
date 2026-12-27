@@ -1,0 +1,6 @@
+# Hits of the secret search that were looked at and are harmless. One line each, with the reason.
+# A sentence in the notes about searching the history looked like a key, and so did a comment here that quoted it.
+118b765ef50c975da289eb697406b967c2c4e689:docs/internal/TESTING.md:generic-api-key:14
+0166566bcf05aeca137eb7e4f6fbd410e292b7c3:ci/gitleaks-harmless.txt:generic-api-key:2
+# Two names of encryption methods in the untouched Forge library from npm (its checksum was compared).
+9e2bbaa3ba91c3a1c3fe8ec88ee4f5e543d2a1ae:vendor/repaired/node-forge-1.4.5/forge.min.js:generic-api-key:1

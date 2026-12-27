@@ -8,18 +8,24 @@ function languagePicker(onchange){
  return box
 }
 const scanFlow=(()=>{
- const root=document.createElement('div'),MAX=50;root.className='scan-flow';let pages=[],editing=null,cropping=false,busy=false,replacing=null,result=null,restored=false,serial=0,working=null,status='';
+ const root=document.createElement('div'),MAX=50;root.className='scan-flow';let pages=[],editing=null,cropping=false,busy=false,replacing=null,result=null,taken=false,restored=false,serial=0,working=null,status='';
  const options={paper:'a4',name:'',text:false,filter:localStorage.getItem('folio-scan-filter')||'auto'};
  const defaultName=()=>{const d=new Date();return 'Scan '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const dropMeta=key=>tx(['meta'],'readwrite',t=>reqResult(t.objectStore('meta').delete(key))),recipe=p=>[p.quad,p.rotate,p.filter].join('|');
+ const page=({id,name,quad,sure,rotate,filter,file,shot})=>({id,name,quad,sure,rotate,filter,file,shot});
+ let made=null;const steps=()=>made||(made=stepHistory(()=>pages.map(page),list=>{
+  pages=list.map(s=>{const old=pages.find(p=>p.id===s.id);if(!old||old.shot!==s.shot)saving=saving.then(async()=>saveMeta('scan-page-'+s.id,await freeze(new Blob([s.file],{type:s.file.type})))).catch(()=>{});return Object.assign(old||{},s,{thumbKey:old&&old.shot===s.shot?old.thumbKey:null})});
+  working=null;if(!pages.includes(editing))editing=null;cropping=false;result=null;saveDraft();render()}),made.box.lastChild.remove(),made);
  let saving=Promise.resolve();
- const saveDraft=()=>{const draft={options:{...options},pages:pages.map(({id,name,quad,sure,rotate,filter})=>({id,name,quad,sure,rotate,filter}))};saving=saving.then(()=>pages.length||draft.pages.length?saveMeta('scan-draft',draft):dropMeta('scan-draft')).catch(()=>{})};
+ const saveDraft=(done=false)=>{taken=done;steps().note();const draft={at:Date.now(),taken,options:{...options},pages:pages.map(({id,name,quad,sure,rotate,filter})=>({id,name,quad,sure,rotate,filter}))};saving=saving.then(()=>pages.length||draft.pages.length?saveMeta('scan-draft',draft):dropMeta('scan-draft')).catch(()=>{})};
  async function restore(){
-  if(restored)return;restored=true;render();let draft;try{draft=await getMeta('scan-draft')}catch{}if(!draft?.pages?.length)return;const found=[];
+  /* A scan whose PDF was downloaded or shared is finished: coming back starts a new one. */
+  if(taken&&!busy){clear();result=null;status='';render()}
+  if(restored)return;restored=true;steps().start();render();await unfinished.ready;let draft;try{draft=await getMeta('scan-draft')}catch{}if(!draft?.pages?.length)return;const found=[];
   for(const p of draft.pages){try{const kept=await getMeta('scan-page-'+p.id);if(kept?.blob)found.push({...p,file:kept.blob})}catch{}}
-  if(found.length){pages=[...found,...pages];Object.assign(options,draft.options);status='Your unfinished scan is still here.';render()}
+  if(found.length){pages=[...found,...pages];Object.assign(options,draft.options);steps().start();status='Your unfinished scan is still here.';render()}
  }
- async function open(file){try{return await createImageBitmap(file)}catch{throw Error('This browser cannot read '+(file.name||'this photo')+'. Save it as JPEG and try again.')}}
+ async function open(file){try{return await photoBitmap(file)}catch{throw Error('This browser cannot read '+(file.name||'this photo')+'. Save it as JPEG and try again.')}}
  function build(source,p,side){return applyFilter(turnCanvas(isFullQuad(p.quad)?plain(source,side):warpPage(source,p.quad,side),p.rotate),p.filter)}
  function plain(source,side){const scale=Math.min(1,side/Math.max(source.width,source.height)),c=el('canvas');c.width=Math.max(1,Math.round(source.width*scale));c.height=Math.max(1,Math.round(source.height*scale));const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(source,0,0,c.width,c.height);return c}
  /* The page being edited keeps one reduced copy, so filters and corners respond at once. */
@@ -32,22 +38,22 @@ const scanFlow=(()=>{
    status='Finding the page…';render();await new Promise(r=>setTimeout(r));
    try{const bitmap=await open(file);let found;try{found=await findPage(bitmap)}finally{bitmap.close()}
     const p=target||{id:crypto.randomUUID(),rotate:0,filter:options.filter};if(target){working=null;p.rotate=0}
-    Object.assign(p,{file,name:file.name||'Photo',quad:found.quad,sure:found.sure,thumbKey:null});if(!target)pages.push(p);added=p;
+    Object.assign(p,{shot:crypto.randomUUID(),file,name:file.name||'Photo',quad:found.quad,sure:found.sure,thumbKey:null});if(!target)pages.push(p);added=p;
     try{await saveMeta('scan-page-'+p.id,await freeze(new Blob([file],{type:file.type})))}catch{}
    }catch(e){toast(e.message)}}
   }finally{busy=false;status='';saveDraft()}
   if(added&&(files.length===1||target)){editing=added;cropping=!added.sure}else if(added){editing=null;working=null}render()
  }
  function remove(p){pages=pages.filter(x=>x!==p);if(p.thumb)URL.revokeObjectURL(p.thumb);saving=saving.then(()=>dropMeta('scan-page-'+p.id)).catch(()=>{});if(editing===p){editing=null;working=null}saveDraft();render()}
- function clear(){for(const p of pages){if(p.thumb)URL.revokeObjectURL(p.thumb);saving=saving.then(()=>dropMeta('scan-page-'+p.id)).catch(()=>{})}pages=[];editing=working=null;options.name='';saveDraft()}
- const camera=()=>$('#camera-input').click(),library=()=>$('#scan-input').click();
+ function clear(){for(const p of pages){if(p.thumb)URL.revokeObjectURL(p.thumb);saving=saving.then(()=>dropMeta('scan-page-'+p.id)).catch(()=>{})}pages=[];editing=working=null;options.name='';steps().start();saveDraft()}
+ const camera=()=>$('#camera-input').click(),library=()=>fittingFiles(TO_PDF.image).length?pickSheet({title:'Choose photos',types:TO_PDF.image,multi:true,take:add}):$('#scan-input').click();
  function iconButton(name,label,fn,cls='secondary'){const b=button('',fn,cls+' scan-action');b.append(icon(name),el('span','',label));return b}
 
  function drawEmpty(){
-  const p=el('div','drop');p.append(el('h3','','Turn paper into a PDF'),el('p','','Take a photo of each page. Folio finds the edges, straightens the page and removes shadows.'),button('Take a photo',camera,'primary'),' ',button('Choose photos',library));root.append(p);const q=el('div','panel');q.append(el('strong','','Already scanned?'),el('p','path','Import a PDF from another app or a physical scanner.'),button('Import scanned PDF',()=>$('#import-input').click()));root.append(q);
+  const p=el('div','drop');p.append(el('h3','','Turn paper into a PDF'),el('p','','Take a photo of each page. Folio finds the edges, straightens the page and removes shadows.'),button('Take a photo',camera,'primary'),' ',button('Choose photos',library));root.append(p);
  }
  function drawPages(){
-  const head=el('div','scan-head');head.append(el('strong','',pages.length+(pages.length===1?' page':' pages')),button('Start over',()=>{if(confirm('Delete this unfinished scan?')){clear();result=null;render()}},'text-button'));root.append(head);
+  const head=el('div','scan-head');head.append(el('strong','',pages.length+(pages.length===1?' page':' pages')),steps().box,button('Start new',()=>{if(confirm('Delete this unfinished scan?')){clear();result=null;render()}},'text-button'));root.append(head);
   const grid=el('div','scan-grid');pages.forEach((p,i)=>{
    const card=el('div','scan-card'),tile=button('',()=>{editing=p;cropping=false;result=null;render()},'scan-thumb');tile.setAttribute('aria-label','Edit page '+(i+1));const img=el('img');img.alt='';tile.append(img);thumb(p).then(u=>img.src=u,()=>tile.append(el('span','muted','No preview')));
    const row=el('div','scan-card-row'),move=(label,by,text)=>{const b=button(label,()=>{pages.splice(i+by,0,...pages.splice(i,1));result=null;saveDraft();render()},'secondary');b.setAttribute('aria-label',text+' page '+(i+1));b.disabled=i+by<0||i+by>=pages.length;return b};
@@ -59,10 +65,10 @@ const scanFlow=(()=>{
   const check=el('label','scan-check'),text=el('input');text.type='checkbox';text.checked=options.text;text.onchange=()=>{options.text=text.checked;result=null;saveDraft();render()};check.append(text,el('span','','Make the text searchable and copyable'));form.append(check);
   if(options.text)form.append(languagePicker(()=>{result=null}),el('p','muted','Best for printed text. Handwriting is often misread. Each page takes a few seconds.'));
   form.append(button('Create PDF',create,'primary native-run'));root.append(form);
-  if(result){const box=el('div','panel native-results');box.append(el('h3','','Your PDF'),resultRow(result,folder,'',()=>{clear();status='Saved. The scan was cleared.';result={...result,saved:true};render()}));root.append(box)}
+  if(result){const box=el('div','panel native-results');box.append(el('h3','','Your PDF'),resultRow(result,folder,'',()=>{clear();status='Saved. The scan was cleared.';result={...result,saved:true};render()},false,()=>saveDraft(true)));root.append(box)}
  }
  function drawEditor(){
-  const p=editing,i=pages.indexOf(p),token=++serial,head=el('div','scan-head');head.append(button('← All pages',()=>{editing=null;working=null;render()}),el('strong','','Page '+(i+1)+' of '+pages.length));root.append(head);
+  const p=editing,i=pages.indexOf(p),token=++serial,head=el('div','scan-head');head.append(button('← All pages',()=>{editing=null;working=null;render()}),el('strong','','Page '+(i+1)+' of '+pages.length),steps().box);root.append(head);
   const stage=el('div','scan-stage');root.append(stage);const canvas=el('canvas');stage.append(canvas);const alive=()=>token===serial&&editing===p;
   if(cropping){
    root.append(el('p','muted scan-tip',p.sure?'Drag the corners to the edges of the page.':'Folio could not find the page edges. Drag the corners to the page, or use the whole photo.'));let q=(p.sure||!isFullQuad(p.quad)?p.quad:[[.08,.08],[.92,.08],[.92,.92],[.08,.92]]).map(x=>[...x]),active=-1,source=null;

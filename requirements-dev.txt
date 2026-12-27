@@ -1,9 +1,10 @@
-# For the tests only; Folio itself needs nothing but Python's standard library to build.
-playwright
-Pillow
-pypdf
-numpy
-python-docx
-python-pptx
-openpyxl
-selenium
+# For the tests and checks only; Folio itself needs nothing but Python's standard library to build.
+playwright==1.66.1
+Pillow==13.0.0
+pypdf==7.4.2
+numpy==2.5.3
+python-docx==1.2.0
+python-pptx==1.0.2
+openpyxl==3.1.5
+selenium==4.55.0
+ruff==0.17.8

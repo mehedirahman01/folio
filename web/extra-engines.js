@@ -1,7 +1,6 @@
 const EXTRA_PACKS={
  'ocr-pdf':{id:'ocr',name:'Text recognition',desc:'English, German and Bangla, offline'},
- 'deskew-pdf':{id:'advanced',name:'Advanced PDF engine',desc:'Automatic deskew and editable Word conversion'},
- 'pdf-to-word':{id:'advanced',name:'Advanced PDF engine',desc:'Automatic deskew and editable Word conversion'}
+ 'deskew-pdf':{id:'advanced',name:'Advanced PDF engine',desc:'Straightens scans, turns PDFs into Word and reads e-books'}
 };
 async function extraStatus(id){const r=await fetch('/workspace-api/'+id+'-pack',{cache:'no-store'});if(!r.ok)throw Error('Module status unavailable');return r.json()}
 async function extraInstall(id){if(!confirm('Download this optional processing module into Folio? No separate app will be installed.'))throw Error('Download cancelled');return request('/workspace-api/'+id+'-pack?action=install')}
@@ -58,15 +57,12 @@ function watermarkPage(lib,p,b,{text,font,textImage,picture},opt,grow){
 }
 async function executeExtra(id,files,opt,progress){
  const file=files[0];
- if(id==='deskew-pdf'||id==='pdf-to-word'){
+ if(id==='deskew-pdf'){
   progress('Loading optional engine…');const mu=await muEngine();const results=[];
-  for(const f of files){progress('Processing '+f.name+'…');if(id==='deskew-pdf'){const result=await mu.deskewPdf(f,{threshold:.5,dpi:150});results.push({name:stem(f.name)+'-deskewed.pdf',blob:result.pdf})}else{results.push({name:stem(f.name)+'.docx',blob:await mu.pdfToDocx(f)})}}
+  for(const f of files){progress('Processing '+f.name+'…');const result=await mu.deskewPdf(f,{threshold:.5,dpi:150});results.push({name:stem(f.name)+'-deskewed.pdf',blob:result.pdf})}
   return results;
  }
  if(id==='ocr-pdf')return runOcr(file,opt,progress);
- if(id==='pdf-to-jpg'){
-  const results=[];await rasterPages(file,opt.pages,Number(opt.quality||1.5),async(canvas,index)=>{progress('Rendering page '+(index+1));results.push({name:stem(file.name)+'-page-'+(index+1)+'.jpg',blob:await canvasBlob(canvas,'image/jpeg')})});return results;
- }
  if(id==='protect-pdf'){
   if(!opt.password)throw Error('Enter a password');progress('Encrypting using qpdf…');const {C:initialize}=await asset('ui-C7IuVkb9.js');const q=await initialize();const key=crypto.randomUUID(),input='/'+key+'.pdf',out='/'+key+'-out.pdf';
   try{q.FS.writeFile(input,new Uint8Array(await file.arrayBuffer()));q.callMain([input,'--encrypt',opt.password,opt.password,'256','--',out]);return[resultPDF(stem(file.name)+'-protected.pdf',new Uint8Array(q.FS.readFile(out,{encoding:'binary'})))]}finally{for(const path of [input,out])try{q.FS.unlink(path)}catch{}}

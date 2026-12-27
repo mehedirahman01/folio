@@ -8,7 +8,8 @@ TAG=f"<img src={MARK} onerror=\"console.log('{MARK}')\">"
 NAME=f"<img src={MARK} onerror=console.log('{MARK}')>"   # allowed as a file name on Mac and Linux, and in a transfer
 def pdf():
     from pypdf import PdfWriter
-    w=PdfWriter();w.add_blank_page(300,300);w.add_metadata({'/Title':TAG,'/Author':TAG,'/Subject':TAG});w.add_outline_item(TAG,0);w.add_attachment(NAME+'.txt',b'x');w.add_js(f"console.println('{MARK}')")
+    from pypdf.actions import JavaScript
+    w=PdfWriter();w.add_blank_page(300,300);w.add_metadata({'/Title':TAG,'/Author':TAG,'/Subject':TAG});w.add_outline_item(TAG,0);w.add_attachment(NAME+'.txt',b'x');w.add_open_action(JavaScript(f"console.println('{MARK}')"))
     b=io.BytesIO();w.write(b);return b.getvalue()
 def docx():
     from docx import Document

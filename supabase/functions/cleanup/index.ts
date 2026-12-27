@@ -1,6 +1,6 @@
 // Called every hour by the database (see supabase/setup/cleanup_schedule.sql), which also holds the secret.
 // Uses the Storage API: never delete storage objects through SQL alone.
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 Deno.serve(async req=>{
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
  if(req.method!=="POST"||!/^[a-f0-9]{64}$/.test(token))return new Response("Unauthorized",{status:401});

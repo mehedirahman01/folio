@@ -59,7 +59,7 @@ for folder in ['workers','images']:
  shutil.copytree(ROOT/'vendor/bentopdf-2.8.12'/folder,out/folder)
 # The editor's engine asks a public CDN for stand-ins when a PDF does not embed its fonts, and draws no
 # text at all if that fails. Serve the four common Latin faces plus Arabic and Hebrew from this site.
-for folder,pattern in [('latin','*.ttf'),('arabic','*.ttf'),('hebrew','*.ttf')]:
+for folder,pattern in [('latin','*.ttf'),('arabic','*.ttf'),('hebrew','*.ttf'),('bengali','*.ttf')]:
  (out/'fonts'/folder).mkdir(parents=True)
  for f in (ROOT/'vendor/noto-fonts'/folder).glob(pattern):shutil.copy2(f,out/'fonts'/folder/f.name)
  shutil.copy2(ROOT/'vendor/noto-fonts'/folder/'LICENSE',out/'fonts'/folder/'LICENSE.txt')
@@ -85,9 +85,62 @@ patch_asset('edit-pdf-[!t]*.js',
  ('arabic:`fonts-arabic@1.0.0/fonts/','arabic:location.origin+`/fonts/arabic/'),
  ('hebrew:`fonts-hebrew@1.0.0/fonts/','hebrew:location.origin+`/fonts/hebrew/'),
  ('name:s(e,h[e].name)','name:h[e].name'),('name:s(0,t.name)','name:t.name'),('`data-pending-name`,s(e,t.name)','`data-pending-name`,t.name')) # Show the real file name, not "0_name".
+# The download button is there before the file is open; a quick tap then failed. Now it waits for the file.
+patch_asset('edit-pdf-[!t]*.js',('let r=await _.getPlugin(`export`).provides().saveAsCopy().toPromise(),','let r=await(async()=>{for(let n=0;;n++)try{return await _.getPlugin(`export`).provides().saveAsCopy().toPromise()}catch(e){if(n>120||!/not found/.test(e?.message))throw e;P.disabled=!0;await new Promise(e=>setTimeout(e,250))}finally{P.disabled=!1}})(),'))
 # The page editor follows Folio's light or dark setting and accent colour.
 patch_asset('viewer-theme-*.js',('var e={light:','var e={preference:document.documentElement.classList.contains(`folio-light`)?`light`:`dark`,light:'),('primary:`#6366f1`,primaryHover:`#4f46e5`,primaryActive:`#4338ca`,primaryLight:`#38395c`','primary:`#7a72e8`,primaryHover:`#6a62d8`,primaryActive:`#5850cb`,primaryLight:`#38395c`'),('primary:`#6366f1`','primary:`#5850cb`'),('primaryHover:`#4f46e5`','primaryHover:`#4a43b0`'),('app:`#222222`','app:`#141416`'),('`#2a2a2a`','`#1b1b1f`'),('`#383838`','`#26262c`'),('`#444444`','`#303037`'))
+patch_asset('libreoffice-loader-*.js',('browserWorkerJs:`${this.basePath}browser.worker.global.js`','browserWorkerJs:`/workspace/office-worker.js`'))
 patch_asset('markdown-to-pdf-*.js',('BentoPDF Markdown Editor','the Markdown editor'),('BentoPDF','Folio'))
+# Newer versions of three libraries inside BentoPDF 2.8.12, for their security repairs. They come from npm, see vendor/repaired;
+# tests/repaired_test.py attacks them. Remove an entry when BentoPDF itself brings that version or a newer one.
+repaired=ROOT/'vendor/repaired'
+def library(name,file):
+ folder,=repaired.glob(name+'-*');shutil.copy2(folder/'LICENSE',out/'assets'/(folder.name+'-LICENSE.txt'))
+ return re.sub(r'\n?//# sourceMappingURL=\S+\s*$','',(folder/file).read_text(encoding='utf-8'))
+def replace_asset(pattern,text,exports):
+ f,=(out/'assets').glob(pattern)
+ if not f.read_text(encoding='utf-8').rstrip().endswith(exports):raise SystemExit(f'{f.name}: not the expected file, check the engine version')
+ f.write_text(text,encoding='utf-8')
+def as_module(text):return '(()=>{const module={exports:{}},exports=module.exports,define=void 0;(function(){'+text+'\n}).call(globalThis);return module.exports})()'
+text=library('dompurify','purify.es.mjs');end='export { purify_default as default };'
+if text.count(end)!=1:raise SystemExit('DOMPurify: unknown ending')
+replace_asset('purify.es-B*.js',text.replace(end,'export{purify_default as t};'),'export{M as t};')
+replace_asset('lib-*.js','let forge;const t=()=>forge??='+as_module(library('node-forge','forge.min.js'))+';export{t};','export{q as t};')
+f,=(out/'assets').glob('csv-to-pdf-B*.js');text=f.read_text(encoding='utf-8')
+start,end='var a=e(t(((e,t,n)=>{','}))(),1);async function o('
+if text.count(start)!=1 or text.count(end)!=1 or 'n.Papa=r()' not in text:raise SystemExit(f'{f.name}: Papa Parse is not where it was, check the engine version')
+f.write_text(text[:text.index(start)]+'var a={default:'+as_module(library('papaparse','papaparse.min.js'))+'};async function o('+text[text.index(end)+len(end):],encoding='utf-8')
+# Mermaid's three files with parts of es-toolkit: the old functions go, the four it calls come from one newer file.
+toolkit='es-toolkit-1.53.2.js';(out/'assets'/toolkit).write_text(library('es-toolkit','es-toolkit.mjs'),encoding='utf-8')
+def without(pattern,start,end,names):
+ f,=(out/'assets').glob(pattern);text=f.read_text(encoding='utf-8')
+ if text.count(start)!=1 or text.count(end)!=1:raise SystemExit(f'{f.name}: es-toolkit is not where it was, check the engine version')
+ i,j=text.index(start),text.index(end);old=text[i:j]
+ return f,'import{'+names+'}from"./'+toolkit+'";'+text[:i]+text[j:],old
+f,text,old=without('chunk-7S6XSTFO-*.js','function ke(e){return Number.isSafeInteger(e)','var ot=c(),st={curveBasis','memoize as B,merge as at')
+top=set(re.findall(r'function ([\w$]+)\(',old))|set(re.findall(r'(?:var |,)([\w$]+)=`\[object',old));head,exports=text.rsplit('export{',1);exports=exports.rstrip().removesuffix('};').split(',')
+gone={e.split(' as ')[-1] for e in exports if e.split(' as ')[0] in top};shared=f.name
+f.write_text(head+'export{'+','.join(e for e in exports if e.split(' as ')[0] not in top)+'};',encoding='utf-8')
+users={}
+for pattern,start,end,names in [('mermaid.core-*.js','function be(e){let t=e?.constructor','var Se=`comm`','isEmpty as xe'),('blockDiagram-*.js','function me(e){return Array.isArray(e)}function he(e)','var L=(function(){var e=','clone as he')]:
+ f,text,old=without(pattern,start,end,names)
+ users[f]=re.sub(r'(import\{)([^}]*)(\}from"\./'+re.escape(shared)+'")',lambda m:m[1]+','.join(x for x in m[2].split(',') if x.split(' as ')[0] not in gone)+m[3],text)
+for f,text in users.items():f.write_text(text,encoding='utf-8')
+for f in (out/'assets').glob('*.js'):
+ for m in re.finditer(r'import\{([^}]*)\}from"\./'+re.escape(shared)+'"',f.read_text(encoding='utf-8')):
+  if gone&{x.split(' as ')[0] for x in m[1].split(',')}:raise SystemExit(f'{f.name}: still uses the old es-toolkit')
+def cut(pattern,start,end,between):
+ """Replaces everything from start up to end."""
+ f,=(out/'assets').glob(pattern);text=f.read_text(encoding='utf-8')
+ if text.count(start)!=1 or text.count(end)!=1:raise SystemExit(f'{f.name}: the library is not where it was, check the engine version')
+ f.write_text(text[:text.index(start)]+between+text[text.index(end):],encoding='utf-8')
+def own_file(name):
+ folder,=repaired.glob(name+'-*');file=folder.name+'.js';(out/'assets'/file).write_text(library(name,name+'.mjs'),encoding='utf-8');return file
+cut('xml-to-pdf-C*.js','var h=RegExp(`^[:A-Za-z_','q=`@_`,J=`#text`;','import{XMLParser as ht}from"./'+own_file('fast-xml-parser')+'";var ')
+patch_asset('xml-to-pdf-C*.js',('processEntities:!0,','processEntities:!0,htmlEntities:!0,')) # &#252; is an ü, also in XML.
+cut('i18n-B*.js','var e=e=>typeof e==`string`,t=()=>','R.createInstance,R.dir,R.init','import R from"./'+own_file('i18next')+'";')
+# A certificate counted as an authority because of an outdated field that the repaired library no longer trusts either (CVE-2026-119190).
+patch_asset('validate-signature-pdf-B*.js',('.getExtension(`basicConstraints`)?.cA===!0','.getExtension({id:`2.5.29.19`})?.cA===!0'))
 # AGPL-3.0: offer the corresponding source of this build from the site itself.
 SOURCE=['apps','tools','web','pwa','icons','tests','supabase','vendor','docs']
 with zipfile.ZipFile(out/'folio-source.zip','w',zipfile.ZIP_DEFLATED) as z:
@@ -171,7 +224,12 @@ for id,folder in [('office','libreoffice-wasm'),('ocr','folio-ocr'),('advanced',
    for f in (ROOT/'vendor/tessdata').glob('*.gz'):shutil.copy2(f,out/folder/'lang'/f.name)
   add_pack(id,files_under(folder))
 if a.office_editor:
- shutil.copytree(a.office_editor,out/'office-editor');add_pack('editor',files_under('office-editor'))
+ shutil.copytree(a.office_editor,out/'office-editor')
+ # The editor came with SheetJS 0.20.1, which a prepared table can freeze (CVE-2024-22363). BentoPDF has 0.20.3, as a module; here it becomes a plain script.
+ f,=(out/'assets').glob('xlsx-D*.js');text=f.read_text(encoding='utf-8');start,end='var i={};i.version=`0.20.3`;',',tx={parse_xlscfb:';head,rest=text.partition(start)[::2];body,tail=rest.partition(end)[::2]
+ if not rest or not tail or '\n' in head or head.count('import')!=2:raise SystemExit(f'{f.name}: not the expected SheetJS, check the engine version')
+ (out/'office-editor/libs/sheetjs/xlsx.full.min.js').write_text('/*! SheetJS 0.20.3 (C) 2013-present SheetJS -- http://sheetjs.com, Apache-2.0 */\nvar XLSX=(()=>{var e=()=>{},r=e,t,n;'+start+body+end+tail.partition('};export{')[0]+'};tx.version=i.version;return tx})();\n',encoding='utf-8')
+ add_pack('editor',files_under('office-editor'))
 if a.photo_engine:
  shutil.copytree(a.photo_engine,out/'photo-engine');add_pack('photo',files_under('photo-engine'))
 # Content hash per pack: engine downloads survive app updates that do not change them.
@@ -194,7 +252,7 @@ for id,pack in packs.items():
     dest=f.with_name(f.name+f'.part{i:03d}');dest.write_bytes(b);parts.append('/'+dest.relative_to(out).as_posix());i+=1
   f.unlink();chunks[name]={'parts':parts,'bytes':byte_count,'type':'application/gzip' if name.endswith('.gz') else 'application/wasm' if name.endswith('.wasm') else 'application/octet-stream'};updated.extend(parts)
  pack['files']=updated
-shell=['/workspace/index.html','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/pwa-catalog.json']+['/'+f.relative_to(out).as_posix() for f in sorted((out/'workspace').rglob('*')) if f.suffix in ('.js','.css','.bin')]
+shell=['/workspace/index.html','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/pwa-catalog.json']+['/'+f.relative_to(out).as_posix() for f in sorted((out/'workspace').rglob('*')) if f.suffix in ('.js','.css','.docx','.pptx','.bin')]
 # Cache namespace changes with all client source and engine metadata changes.
 digest=hashlib.sha256()
 for f in sorted((out/'workspace').rglob('*')):
