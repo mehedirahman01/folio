@@ -1,0 +1,563 @@
+# The large engines inside Folio, which no package list names. tools/inventory.py puts them and all npm packages into ci/bundled-parts.cdx.json.
+# known: how the version was found. cpe: the name in the public list of security holes (NVD). git: where its source is on GitHub, with the version and commit, because OSV also looks
+# up commits. words: what to search for in descriptions, for holes that nobody has given version data yet. newer: the repository and form of its releases, to report a newer one.
+# files: the files in dist-web that belong to it. A new program file that nobody claims here stops the build.
+
+[[part]]
+name = "LibreOffice"
+words = "LibreOffice"
+version = "24.8.8"
+license = "MPL-2.0"
+source = "https://github.com/LibreOffice/core"
+files = ["libreoffice-wasm/soffice.*"]
+known = "version text in soffice.data"
+cpe = "libreoffice:libreoffice"
+inside = "@matbee/libreoffice-converter 2.6.0"
+note = "Its own libraries (NSS, libxml2, ICU and more) are not listed one by one"
+
+[[part]]
+name = "ONLYOFFICE editors"
+words = "ONLYOFFICE"
+version = "9.3.0"
+license = "AGPL-3.0"
+source = "https://github.com/ONLYOFFICE/sdkjs and web-apps"
+files = ["office-editor/sdkjs/**", "office-editor/web-apps/**"]
+known = "NOTICE of the build (9.3.0.133)"
+cpe = "onlyoffice:document_server"
+newer = ["ONLYOFFICE/DocumentServer", "v(\\d+\\.\\d+\\.\\d+)$"]
+inside = "ranuts/document 5baad745"
+note = "The converter x2t is from cryptpad/onlyoffice-x2t-wasm; its own version is not stated anywhere"
+git = ["ONLYOFFICE/sdkjs", "v9.3.0.133", "679a6d70ccb5487924f034cea089ff30daeeb7fd"]
+
+[[part]]
+name = "ranuts/document"
+version = "5baad74592a170ed0fef7ac6dbbfc3b7d9d5a07c"
+license = "AGPL-3.0"
+source = "https://github.com/ranuts/document"
+files = ["office-editor/assets/*", "office-editor/ranui/**"]
+known = "FOLIO-CHANGES.txt"
+note = "A commit, not a version"
+
+[[part]]
+name = "SheetJS in the Office editor"
+version = "0.20.3"
+license = "Apache-2.0"
+source = "https://git.sheetjs.com/sheetjs/sheetjs"
+files = ["office-editor/libs/sheetjs/*"]
+known = "XLSX.version"
+inside = "build_pwa.py"
+purl = "pkg:npm/xlsx@0.20.3"
+
+[[part]]
+name = "jQuery"
+version = "3.7.1"
+license = "MIT"
+source = "https://github.com/jquery/jquery"
+files = ["office-editor/web-apps/vendor/jquery/jquery.min.js"]
+known = "text in the file"
+inside = "ONLYOFFICE"
+purl = "pkg:npm/jquery@3.7.1"
+
+[[part]]
+name = "Underscore.js"
+version = "1.13.8"
+license = "MIT"
+source = "https://github.com/jashkenas/underscore"
+files = ["office-editor/web-apps/vendor/underscore/*"]
+known = "text in the file"
+inside = "ONLYOFFICE, put there by build_pwa.py"
+purl = "pkg:npm/underscore@1.13.8"
+
+[[part]]
+name = "RequireJS"
+version = "2.3.8"
+license = "MIT"
+source = "https://github.com/requirejs/requirejs"
+files = ["office-editor/web-apps/vendor/requirejs/*"]
+known = "text in the file"
+inside = "ONLYOFFICE, put there by build_pwa.py"
+purl = "pkg:npm/requirejs@2.3.8"
+
+[[part]]
+name = "Socket.IO client"
+version = "4.5.3"
+license = "MIT"
+source = "https://github.com/socketio/socket.io-client"
+files = ["office-editor/web-apps/vendor/socketio/*"]
+known = "text in the file"
+inside = "ONLYOFFICE"
+purl = "pkg:npm/socket.io-client@4.5.3"
+
+[[part]]
+name = "PDFium in EditCore"
+words = "PDFium"
+version = "unknown"
+license = "BSD-3-Clause and AGPL-3.0"
+source = "https://pdfium.googlesource.com/pdfium through BentoPDF (vendor/bentopdf-pdfium 3f6b6114b166)"
+files = ["assets/editcore-*.wasm"]
+known = "not stated in the file or by BentoPDF"
+inside = "BentoPDF 2.8.12"
+
+[[part]]
+name = "PDFium in hyper-compress"
+version = "unknown"
+license = "AGPL-3.0"
+source = "BentoPDF (vendor/hyper-compress-wasm 1.0.3)"
+files = ["assets/hyper-compress-*.wasm"]
+known = "not stated in the file or by BentoPDF"
+inside = "BentoPDF 2.8.12"
+note = "Also contains qpdf and libjpeg-turbo 3.1.0"
+
+[[part]]
+name = "CoherentPDF"
+words = "CoherentPDF"
+version = "2.5.5"
+license = "AGPL-3.0"
+source = "https://github.com/coherentgraphics/coherentpdf.js"
+files = ["coherentpdf.browser.min.js"]
+known = "coherentpdf.version()"
+newer = ["coherentgraphics/coherentpdf.js", "v(\\d+\\.\\d+\\.\\d+)$"]
+inside = "BentoPDF 2.8.12, changed by it"
+purl = "pkg:npm/coherentpdf@2.5.5"
+note = "Only a check for new versions: it has never published an advisory list"
+
+[[part]]
+name = "Ghostscript"
+words = "Ghostscript"
+version = "10.06.0"
+license = "AGPL-3.0"
+source = "https://ghostscript.com"
+files = ["folio-advanced/gs/assets/gs.wasm"]
+known = "path text in gs.wasm"
+cpe = "artifex:ghostscript"
+newer = ["ArtifexSoftware/ghostpdl-downloads", "gs(\\d{2})(\\d{2})(\\d)$"]
+inside = "@bentopdf/gs-wasm 0.1.1"
+git = ["ArtifexSoftware/ghostpdl", "ghostpdl-10.06.0", "2d6e764c1f4a73520ed6de6dd3fa78ad30cd6a63"]
+
+[[part]]
+name = "MuPDF"
+words = "MuPDF"
+version = "1.28.2"
+license = "AGPL-3.0"
+source = "https://mupdf.com/downloads/archive/mupdf-1.28.2-source.tar.gz"
+files = ["folio-advanced/pymupdf/assets/pymupdf-*.whl"]
+known = "_build.py in the PyMuPDF package"
+cpe = "artifex:mupdf"
+inside = "PyMuPDF 1.28.2"
+git = ["ArtifexSoftware/mupdf", "1.28.2", "fe374accd98a43174a328fa7980d7675e06d5b0d"]
+
+[[part]]
+name = "pymupdf"
+version = "1.28.2"
+license = "AGPL-3.0"
+source = "https://pypi.org/project/pymupdf/"
+files = ["folio-advanced/pymupdf/assets/pymupdf-1*"]
+known = "name of the wheel"
+inside = "added by tools/fetch_engine.py"
+purl = "pkg:pypi/pymupdf@1.28.2"
+
+[[part]]
+name = "pymupdf4llm"
+version = "0.0.27"
+license = "AGPL-3.0"
+source = "https://pypi.org/project/pymupdf4llm/"
+files = ["folio-advanced/pymupdf/assets/pymupdf4llm*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/pymupdf4llm@0.0.27"
+
+[[part]]
+name = "numpy"
+version = "2.2.5"
+license = "BSD-3-Clause"
+source = "https://pypi.org/project/numpy/"
+files = ["folio-advanced/pymupdf/assets/numpy*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/numpy@2.2.5"
+
+[[part]]
+name = "lxml"
+version = "5.4.0"
+license = "BSD-3-Clause"
+source = "https://pypi.org/project/lxml/"
+files = ["folio-advanced/pymupdf/assets/lxml*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/lxml@5.4.0"
+
+[[part]]
+name = "opencv-python"
+version = "4.11.0.86"
+license = "Apache-2.0"
+source = "https://pypi.org/project/opencv-python/"
+files = ["folio-advanced/pymupdf/assets/opencv*"]
+known = "name of the wheel"
+cpe = "opencv:opencv"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/opencv-python@4.11.0.86"
+git = ["opencv/opencv", "4.11.0", "31b0eeea0b44b370fd0712312df4214d4ae1b158"]
+
+[[part]]
+name = "fonttools"
+version = "4.69.1"
+license = "MIT"
+source = "https://pypi.org/project/fonttools/"
+files = ["folio-advanced/pymupdf/assets/fonttools*"]
+known = "name of the wheel"
+inside = "added by tools/fetch_engine.py"
+purl = "pkg:pypi/fonttools@4.69.1"
+
+[[part]]
+name = "pdf2docx"
+version = "0.5.8"
+license = "AGPL-3.0"
+source = "https://pypi.org/project/pdf2docx/"
+files = ["folio-advanced/pymupdf/assets/pdf2docx*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/pdf2docx@0.5.8"
+
+[[part]]
+name = "python-docx"
+version = "1.2.0"
+license = "MIT"
+source = "https://pypi.org/project/python-docx/"
+files = ["folio-advanced/pymupdf/assets/python_docx*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/python-docx@1.2.0"
+
+[[part]]
+name = "typing-extensions"
+version = "4.12.2"
+license = "PSF-2.0"
+source = "https://pypi.org/project/typing-extensions/"
+files = ["folio-advanced/pymupdf/assets/typing_ext*"]
+known = "name of the wheel"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+purl = "pkg:pypi/typing-extensions@4.12.2"
+
+[[part]]
+name = "Python"
+version = "3.13.2"
+license = "PSF-2.0"
+source = "https://github.com/python/cpython"
+files = ["folio-advanced/pymupdf/assets/python_stdlib.zip", "folio-advanced/pymupdf/assets/pyodide*"]
+known = "pyodide-lock.json"
+cpe = "python:python"
+newer = ["python/cpython", "v(3\\.13\\.\\d+)$"]
+inside = "Pyodide 0.28.0a3"
+git = ["python/cpython", "v3.13.2", "4f8bb3947cfbc20f970ff9d9531e1132a9e95396"]
+
+[[part]]
+name = "Pyodide"
+words = "Pyodide"
+version = "0.28.0a3"
+license = "MPL-2.0"
+source = "https://github.com/pyodide/pyodide"
+files = ["folio-advanced/pymupdf/assets/pyodide*"]
+known = "pyodide-lock.json"
+inside = "@bentopdf/pymupdf-wasm 0.11.16"
+
+[[part]]
+name = "qpdf"
+words = "qpdf"
+version = "12.2.0"
+license = "Apache-2.0"
+source = "https://github.com/qpdf/qpdf"
+files = ["qpdf.wasm"]
+known = "qpdf --version"
+cpe = "qpdf_project:qpdf"
+newer = ["qpdf/qpdf", "v(\\d+\\.\\d+\\.\\d+)$"]
+inside = "@neslinesli93/qpdf-wasm 0.3.0"
+note = "Built with libjpeg-turbo 2.1.1 according to text in the file"
+git = ["qpdf/qpdf", "v12.2.0", "856d32c610334855d30e96d25eb5f9636fb62f08"]
+
+[[part]]
+name = "libjpeg-turbo in qpdf"
+version = "2.1.1"
+license = "IJG and BSD-3-Clause"
+source = "https://github.com/libjpeg-turbo/libjpeg-turbo"
+files = ["qpdf.wasm"]
+known = "text in qpdf.wasm"
+cpe = "libjpeg-turbo:libjpeg-turbo"
+inside = "qpdf"
+git = ["libjpeg-turbo/libjpeg-turbo", "2.1.1", "0a9b9721782d3a60a5c16c8c9a7abf3d4b1ecd42"]
+
+[[part]]
+name = "libjpeg-turbo in hyper-compress"
+version = "3.1.0"
+license = "IJG and BSD-3-Clause"
+source = "https://github.com/libjpeg-turbo/libjpeg-turbo"
+files = ["assets/hyper-compress-*.wasm"]
+known = "text in the file"
+cpe = "libjpeg-turbo:libjpeg-turbo"
+inside = "hyper-compress"
+git = ["libjpeg-turbo/libjpeg-turbo", "3.1.0", "20ade4dea9589515a69793e447a6c6220b464535"]
+
+[[part]]
+name = "Tesseract"
+words = "Tesseract"
+version = "5.1.0"
+license = "Apache-2.0"
+source = "https://github.com/tesseract-ocr/tesseract (5.1.0-288-g2a9c1, changed for tesseract.js)"
+files = ["folio-ocr/core/*"]
+known = "Version() of the program"
+newer = ["tesseract-ocr/tesseract", "(\\d+\\.\\d+\\.\\d+)$"]
+inside = "tesseract.js-core 7.0.0"
+note = "Leptonica and the picture libraries inside don't state their versions"
+git = ["tesseract-ocr/tesseract", "5.1.0", "c2a3efe2824e1c8a0810e82a43406ba8e01527c4"]
+
+[[part]]
+name = "PDF.js viewer"
+words = "pdf.js"
+version = "5.4.296"
+license = "Apache-2.0"
+source = "https://github.com/mozilla/pdf.js"
+files = ["pdfjs-viewer/**"]
+known = "version in pdf.mjs"
+inside = "BentoPDF 2.8.12"
+purl = "pkg:npm/pdfjs-dist@5.4.296"
+note = "Besides pdfjs-dist 5.5.207 in the tools"
+
+[[part]]
+name = "libvips"
+words = "libvips"
+version = "8.18.1"
+license = "LGPL-2.1"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libvips:libvips"
+newer = ["libvips/libvips", "v(\\d+\\.\\d+\\.\\d+)$"]
+inside = "wasm-vips 0.0.17"
+git = ["libvips/libvips", "v8.18.1", "d00e58e8afa0bb11830d4f6fdeacc076eb6bf748"]
+note = "Only writes TIFF pictures from pages Folio has drawn itself, it never reads a picture of the person. Its HEIF, JPEG XL and SVG parts are not shipped"
+
+[[part]]
+name = "LibTIFF"
+version = "4.7.1"
+license = "libtiff"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libtiff:libtiff"
+inside = "wasm-vips 0.0.17"
+git = ["libsdl-org/libtiff", "v4.7.1", "5fe20d0e9aba49a6a350ed533459d1505203838f"]
+
+[[part]]
+name = "libpng"
+version = "1.6.55"
+license = "libpng-2.0"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libpng:libpng"
+inside = "wasm-vips 0.0.17"
+git = ["pnggroup/libpng", "v1.6.55", "c3e304954a9cfd154bc0dfbfea2b01cd61d6546d"]
+
+[[part]]
+name = "libwebp"
+version = "1.6.0"
+license = "BSD-3-Clause"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "webmproject:libwebp"
+inside = "wasm-vips 0.0.17"
+git = ["webmproject/libwebp", "v1.6.0", "4fa21912338357f89e4fd51cf2368325b59e9bd9"]
+
+[[part]]
+name = "Expat"
+version = "2.7.5"
+license = "MIT"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libexpat_project:libexpat"
+inside = "wasm-vips 0.0.17"
+git = ["libexpat/libexpat", "R_2_7_5", "f31adfd584b7f6c50bbf4d22eb928538ffc9145a"]
+
+[[part]]
+name = "GLib"
+version = "2.88.0"
+license = "LGPL-2.1"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "gnome:glib"
+inside = "wasm-vips 0.0.17"
+git = ["GNOME/glib", "2.88.0", "7a03e2ef692204d8bf0fa5f2b1a32bbac14634f4"]
+
+[[part]]
+name = "libexif"
+version = "0.6.25"
+license = "LGPL-2.1"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libexif_project:libexif"
+inside = "wasm-vips 0.0.17"
+git = ["libexif/libexif", "v0.6.25", "e99f14785ef02ee249bccbad8a97595eadbab810"]
+
+[[part]]
+name = "Little CMS"
+version = "2.18"
+license = "MIT"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "littlecms:little_cms"
+inside = "wasm-vips 0.0.17"
+git = ["mm2/Little-CMS", "lcms2.18", "35b57af4e1a4d6d7a40ba188f9f4efb7857ff511"]
+
+[[part]]
+name = "CGIF"
+version = "0.5.2"
+license = "MIT"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+inside = "wasm-vips 0.0.17"
+git = ["dloebl/cgif", "v0.5.2", "48d28fe9f8c3a344b688bb10274447b6bb1bf0c2"]
+
+[[part]]
+name = "libultrahdr"
+version = "1.4.0"
+license = "Apache-2.0"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+inside = "wasm-vips 0.0.17"
+git = ["google/libultrahdr", "v1.4.0", "d52a0d13814ca399fc8a07e23de1d2c63f0e8404"]
+
+[[part]]
+name = "libimagequant"
+version = "2.4.1"
+license = "BSD-2-Clause"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+inside = "wasm-vips 0.0.17"
+git = ["lovell/libimagequant", "v2.4.1", "9c6eca0f62c9fe63650c1f15e527bc94b280f4d2"]
+
+[[part]]
+name = "zlib-ng"
+version = "2.3.3"
+license = "Zlib"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+inside = "wasm-vips 0.0.17"
+git = ["zlib-ng/zlib-ng", "2.3.3", "12731092979c6d07f42da27da673a9f6c7b13586"]
+
+[[part]]
+name = "libffi"
+version = "3.5.2"
+license = "MIT"
+source = "https://github.com/kleisauke/wasm-vips/tree/v0.0.17"
+files = ["assets/vips-*.wasm"]
+known = "versions.json of wasm-vips 0.0.17"
+cpe = "libffi_project:libffi"
+inside = "wasm-vips 0.0.17"
+git = ["libffi/libffi", "v3.5.2", "e2eda0cf72a0598b44278cc91860ea402273fa29"]
+
+[[part]]
+name = "libheif"
+words = "libheif"
+version = "1.23.7"
+license = "LGPL-3.0"
+source = "https://github.com/strukturag/libheif, built by https://github.com/catdad-experiments/libheif-js"
+files = ["assets/libheif-*.js", "assets/libheif-*.wasm"]
+known = "checked download"
+cpe = "struktur:libheif"
+newer = ["strukturag/libheif", "v(\\d+\\.\\d+\\.\\d+)$"]
+inside = "libheif-js 1.23.7"
+note = "Reads HEIC photos. It contains libde265, whose version it does not state"
+git = ["strukturag/libheif", "v1.23.7", "12a259a5882dd99d45ec5fc77e296a3b620d1e2e"]
+
+[[part]]
+name = "ONNX Runtime Web"
+words = "ONNX Runtime"
+version = "1.20.1"
+license = "MIT"
+source = "https://github.com/microsoft/onnxruntime"
+files = ["photo-engine/ort*"]
+known = "env.versions"
+purl = "pkg:npm/onnxruntime-web@1.20.1"
+
+[[part]]
+name = "MediaPipe Tasks Vision"
+words = "MediaPipe"
+version = "0.10.18"
+license = "Apache-2.0"
+source = "https://github.com/google-ai-edge/mediapipe"
+files = ["photo-engine/vision*"]
+known = "checked download"
+purl = "pkg:npm/%40mediapipe/tasks-vision@0.10.18"
+
+[[part]]
+name = "OpenCV in MediaPipe"
+version = "4.10.0"
+license = "Apache-2.0"
+source = "https://github.com/opencv/opencv"
+files = ["photo-engine/vision*"]
+known = "text in the file"
+cpe = "opencv:opencv"
+inside = "MediaPipe Tasks Vision"
+git = ["opencv/opencv", "4.10.0", "71d3237a093b60a27601c20e9ee6c3e52154e8b1"]
+
+[[part]]
+name = "MODNet model"
+version = "e5133c5942fd"
+license = "Apache-2.0"
+source = "https://github.com/ZHKKKe/MODNet"
+files = ["photo-engine/modnet.onnx"]
+known = "checked download"
+
+[[part]]
+name = "Face Landmarker model"
+version = "1"
+license = "Apache-2.0"
+source = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/"
+files = ["photo-engine/face_landmarker.task"]
+known = "checked download"
+
+[[part]]
+name = "OpenJPEG and qcms in PDF.js"
+words = "OpenJPEG"
+version = "unknown"
+license = "BSD-2-Clause and MIT"
+source = "https://github.com/mozilla/pdf.js"
+files = ["pdfjs-viewer/wasm/*"]
+known = "qcms 0.3.0 in the file, OpenJPEG not stated"
+inside = "PDF.js viewer 5.4.296"
+
+[[part]]
+name = "BentoPDF"
+words = "BentoPDF"
+version = "2.8.12"
+license = "AGPL-3.0"
+source = "https://github.com/alam00000/bentopdf"
+files = ["workers/*"]
+known = "checked download"
+newer = ["alam00000/bentopdf", "v(\\d+\\.\\d+\\.\\d+)$"]
+
+[[part]]
+name = "Tesseract language data"
+version = "4.0.0"
+license = "Apache-2.0"
+source = "https://github.com/tesseract-ocr/tessdata_fast and tessdata_best"
+files = ["folio-ocr/lang/*"]
+known = "vendor/tessdata/README.txt"
+note = "Data, no program"
+
+[[part]]
+name = "DocCornerNet model"
+version = "as in web/page-finder"
+license = "MIT"
+source = "https://github.com/marquaye/scanic"
+files = ["workspace/page-finder/*.bin"]
+known = "web/page-finder/NOTICE.txt"
+note = "Data, no program"

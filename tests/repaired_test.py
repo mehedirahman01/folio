@@ -1,5 +1,5 @@
 """The libraries replaced in build_pwa.py (vendor/repaired): the published attacks fail and the tools still do their work.
-Usage: repaired_test.py [csv sanitizer certificates signing chain xml tables diagrams absent]. FOLIO_URL points to a build. An unrepaired build fails csv, sanitizer, certificates, chain and absent."""
+Usage: repaired_test.py [csv sanitizer certificates signing chain xml tables diagrams absent photos python]. FOLIO_URL points to a build. An unrepaired build fails csv, sanitizer, certificates, chain and absent."""
 import datetime, io, json, os, re, sys, time
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization as ser
@@ -133,8 +133,33 @@ def absent(browser):
     site = os.path.join(os.path.dirname(__file__), '../dist-web/assets'); marks = ['__p +=', 'templateSettings', 'sourceURL=${', 'templateSource[', 'Object.getOwnPropertyDescriptor(e,Symbol.toStringTag)?.writable']
     found = [(f, m) for f in os.listdir(site) if f.endswith(('.js', '.mjs')) for m in marks if m in open(os.path.join(site, f), encoding='utf-8', errors='replace').read()]; assert not found, found
 
+def photos(browser):
+    """HEIC photos go through libheif in a worker. The picture is red, green, blue and white."""
+    photo = open(os.path.join(os.path.dirname(__file__), 'data/photo.heic'), 'rb').read(); p = tool(browser, 'heic-to-pdf'); give(p, '#file-input', 'IMG_1.HEIC', photo, 'image/heic')
+    with p.expect_download(timeout=60000) as d: p.locator('#process-btn').click()
+    page = PdfReader(d.value.path()).pages[0]; assert (page.mediabox.width, page.mediabox.height) == (640, 480), page.mediabox
+    c = browser.new_context(); q = c.new_page(); q.goto(URL + '/workspace/'); q.wait_for_function("typeof photoBitmap==='function'")
+    r = q.evaluate("""async bytes=>{const make=b=>new File([new Uint8Array(b)],'a.heic',{type:'image/heic'}),b=await photoBitmap(make(bytes)),c=new OffscreenCanvas(b.width,b.height).getContext('2d');c.drawImage(b,0,0);
+      const at=(x,y)=>[...c.getImageData(x,y,1,1).data],bad={};
+      for(const [k,v] of Object.entries({cut:bytes.slice(0,900),empty:[],text:[...new TextEncoder().encode('no photo')],flipped:bytes.map((x,i)=>i>600&&i%7===0?x^255:x)})){const t=performance.now();try{await photoBitmap(make(v));bad[k]='read'}catch(e){bad[k]=String(e.message)}bad[k]+=' '+Math.round(performance.now()-t)+' ms'}
+      return{size:[b.width,b.height],red:at(100,100),green:at(500,100),blue:at(100,400),white:at(500,400),bad}}""", list(photo)); print('  ', r)
+    near = lambda a, b: all(abs(x - y) < 12 for x, y in zip(a, b, strict=False)); assert r['size'] == [640, 480] and near(r['red'], (255, 0, 0)) and near(r['green'], (0, 128, 0)) and near(r['blue'], (0, 0, 255)) and near(r['white'], (255, 255, 255)), r
+    assert all(k in r['bad'] and not r['bad'][k].startswith('read') for k in ('cut', 'empty', 'text')), r
+
+def python(browser):
+    """The Python packages: MuPDF is the repaired one, and each kind of work still gives a right result."""
+    c = browser.new_context(); p = c.new_page(); p.goto(URL + '/workspace/')
+    r = p.evaluate("""async()=>{const at='/folio-advanced/pymupdf/',{PyMuPDF}=await import(at+'dist/index.js'),mu=new PyMuPDF({assetPath:at+'assets/'});await mu.load();
+      const file=(b,n)=>new File([b],n),version=mu.pyodide.runPython('import pymupdf,fontTools;[pymupdf.VersionBind,pymupdf.VersionFitz,fontTools.version]').toJs();
+      const pdf=file(await mu.htmlToPdf('<h1>Rechnung Größe</h1><table border="1"><tr><td>Apfel</td><td>12.50</td></tr><tr><td>Birne</td><td>7.00</td></tr></table>',{}),'a.pdf');
+      const word=await mu.pdfToDocx(pdf),flat=await mu.rasterizePdf(pdf,{dpi:100}),small=await mu.compressPdf(pdf,{}),book=await mu.convertToPdf(file('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><body><section><p>Hello book</p></section></body></FictionBook>','b.fb2'),{filetype:'fb2'});
+      const start=async b=>new TextDecoder().decode((await (b.blob||b).arrayBuffer()).slice(0,4)),doc=await mu.open(pdf),layer=doc.addOCG('Notes')!=null;doc.close();
+      return{version,text:await mu.pdfToText(pdf),markdown:await mu.pdfToMarkdown(pdf),word:await start(word),flat:await start(flat),flatText:await mu.pdfToText(file(flat,'f.pdf')),small:await start(small),book:await mu.pdfToText(file(book,'c.pdf')),straight:JSON.stringify(Object.keys(await mu.deskewPdf(pdf,{}))),layer}}"""); print('  ', r)
+    assert r['version'] == ['1.28.2', '1.28.2', '4.69.1'], r['version']; assert 'Rechnung Größe' in r['text'] and '12.50' in r['text'] and 'Rechnung Größe' in r['markdown'] and 'Birne' in r['markdown'], r
+    assert r['word'].startswith('PK') and r['flat'] == r['small'] == '%PDF' and not r['flatText'].strip() and 'Hello book' in r['book'] and r['layer'], r
+
 if __name__ == '__main__':
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--no-sandbox'])
-        for name in sys.argv[1:] or ['csv', 'sanitizer', 'certificates', 'signing', 'chain', 'xml', 'tables', 'diagrams', 'absent']: start = time.time(); globals()[name](browser); print('PASS', name, '%.0fs' % (time.time() - start), flush=True)
+        for name in sys.argv[1:] or ['csv', 'sanitizer', 'certificates', 'signing', 'chain', 'xml', 'tables', 'diagrams', 'absent', 'photos', 'python']: start = time.time(); globals()[name](browser); print('PASS', name, '%.0fs' % (time.time() - start), flush=True)
         browser.close()

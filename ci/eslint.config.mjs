@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'espree';
 import globals from 'globals';
 const page = [...readFileSync('web/index.html', 'utf8').matchAll(/src="\/workspace\/([\w-]+\.js)"/g)].map(m => ['pwa', 'web'].map(d => `${d}/${m[1]}`).find(f => existsSync(f)));
-const workers = ['pwa/sw-template.js', 'web/office-worker.js'], modules = ['web/office-guard.js', 'web/photo/*.js'];
+const workers = ['pwa/sw-template.js', 'web/office-worker.js', 'web/heic-worker.js'], modules = ['web/office-guard.js', 'web/photo/*.js'];
 const known = [...page, ...workers, ...modules, 'web/bridge.js'];
 for (const f of ['pwa', 'web'].flatMap(d => readdirSync(d).filter(f => f.endsWith('.js')).map(f => `${d}/${f}`))) if (!known.includes(f)) throw Error(`${f} is not loaded by web/index.html. Say in ci/eslint.config.mjs where it runs.`);
 const names = {};

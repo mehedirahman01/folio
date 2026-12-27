@@ -2,7 +2,15 @@
 
 Newest version first.
 
-## Security repairs, to be published with 1.13
+## Added in v1.14
+
+- All 66 tests of `tools/run_tests.py full` passed on Linux (Chromium and WebKitGTK) with the new engines, one build, no repeats.
+- PyMuPDF 1.28.2 against 1.26.3 in about 24 functions: same results, or only another file size.
+- Four real iPhone and Nokia photos up to 3992 × 2992 open in Chromium; damaged ones give an error. One Nokia photo lies on its side, as before.
+- The page for the old address: with a real 1.10 before it, files, Trash and an unfinished scan can be saved, also as one ZIP file. Chromium only.
+- Not tried: a real iPhone.
+
+## Security repairs in 1.13
 
 `tests/repaired_test.py`, run in Chromium against 1.12's engine and against the repaired build:
 

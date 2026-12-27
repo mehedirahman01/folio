@@ -17,6 +17,8 @@ their own licenses. License texts that come with a component stay with it in the
 | [es-toolkit](https://github.com/toss/es-toolkit) 1.53.2, four functions, in place of the version in BentoPDF | `vendor/repaired/es-toolkit-1.53.2` | MIT, `LICENSE` there |
 | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) 5.12.1 with the small packages it uses, in place of the version in BentoPDF | `vendor/repaired/fast-xml-parser-5.12.1` | MIT, `LICENSE` there |
 | [i18next](https://www.i18next.com) 26.7.2, in place of the version in BentoPDF | `vendor/repaired/i18next-26.7.2` | MIT, `LICENSE` there |
+| [RequireJS](https://github.com/requirejs/requirejs) 2.3.8, in place of the version in the ONLYOFFICE editors | `vendor/repaired/requirejs-2.3.8` | MIT, stated in the file |
+| [Underscore.js](https://github.com/jashkenas/underscore) 1.13.8, in place of the version in the ONLYOFFICE editors | `vendor/repaired/underscore-1.13.8` | MIT, `LICENSE` there |
 | Photo matting code | `web/photo` | MIT, `photo-licenses.txt` there |
 | Portrait used by a test, NASA | `tests/data` | Public domain |
 
@@ -28,6 +30,8 @@ their own licenses. License texts that come with a component stay with it in the
 | [CoherentPDF](https://www.coherentpdf.com) | AGPL-3.0 |
 | [LibreOffice](https://www.libreoffice.org) as WebAssembly, from [`@matbee/libreoffice-converter`](https://www.npmjs.com/package/@matbee/libreoffice-converter) | MPL-2.0 for LibreOffice; see the package for its own terms |
 | [PyMuPDF](https://pymupdf.io), package `@bentopdf/pymupdf-wasm` 0.11.16, with [Pyodide](https://pyodide.org) and Python packages | AGPL-3.0; the parts keep their own licenses |
+| [PyMuPDF](https://pymupdf.io) 1.28.2 and [fontTools](https://github.com/fonttools/fonttools) 4.69.1 from PyPI, in place of the versions in that package | AGPL-3.0; MIT |
+| [libheif](https://github.com/strukturag/libheif) with libde265, package [`libheif-js`](https://github.com/catdad-experiments/libheif-js) 1.23.7, in place of heic2any | LGPL-3.0, text beside it in the built site |
 | [Ghostscript](https://ghostscript.com), package `@bentopdf/gs-wasm` 0.1.1 | AGPL-3.0 |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 and its core | Apache-2.0 |
 | [ranuts/document](https://github.com/ranuts/document), which contains the [ONLYOFFICE](https://github.com/ONLYOFFICE) editors 9.3 by Ascensio System SIA | AGPL-3.0 with additional terms, see `NOTICE` in the built editor |

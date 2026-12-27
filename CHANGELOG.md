@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14
+
+- Security: newer versions of the PDF engine behind PDF to Word, Markdown, Deskew and other advanced tools (MuPDF 1.28.2), of the reader for iPhone photos (libheif 1.23.7), and of two parts of the Office editor.
+- A damaged iPhone photo can no longer hold up the page, because photos are read in the background.
+
 ## 1.13
 
 - Excel and PowerPoint have the short toolbar on phones too, with sum, wrap text and add slide.

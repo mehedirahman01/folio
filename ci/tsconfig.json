@@ -1,5 +1,5 @@
 {
   "compilerOptions": { "allowJs": true, "checkJs": true, "noEmit": true, "strict": false, "target": "esnext", "module": "esnext", "moduleDetection": "legacy", "lib": ["esnext", "dom", "dom.iterable"], "types": [] },
   "include": ["../web/*.js", "../pwa/*.js"],
-  "exclude": ["../pwa/sw-template.js", "../web/office-worker.js", "../web/office-guard.js", "../web/bridge.js"]
+  "exclude": ["../pwa/sw-template.js", "../web/office-worker.js", "../web/heic-worker.js", "../web/office-guard.js", "../web/bridge.js"]
 }

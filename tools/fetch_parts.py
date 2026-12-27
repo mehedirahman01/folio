@@ -33,15 +33,20 @@ def from_site(part, out):
     with ThreadPoolExecutor(16) as pool: list(pool.map(one, wanted))
     unfinished.rename(out)
 
+def recipe(script): return hashlib.sha256((TOOLS / script).read_bytes()).hexdigest()
 def from_script(script, out):
     unfinished = out.with_name(out.name + '.part'); shutil.rmtree(unfinished, ignore_errors=True)
-    subprocess.run([sys.executable, TOOLS / script, unfinished], check=True); unfinished.rename(out)
+    subprocess.run([sys.executable, TOOLS / script, unfinished], check=True); shutil.rmtree(out, ignore_errors=True); unfinished.rename(out)
+    out.with_name(out.name + '.recipe').write_text(recipe(script))
+def ready(out, script=None):
+    """An engine folder counts only if the present script made it, so a repaired engine reaches every computer."""
+    made = out.with_name(out.name + '.recipe'); return out.is_dir() and (not script or made.is_file() and made.read_text() == recipe(script))
 
 if __name__ == '__main__':
     parts = Path(sys.argv[1] if len(sys.argv) > 1 else 'parts'); parts.mkdir(parents=True, exist_ok=True)
     jobs = {'engine': lambda o: from_script('fetch_engine.py', o), 'photo-engine': lambda o: from_script('photo_engine.py', o),
             'office-editor': lambda o: from_site('office-editor', o), 'apps': lambda o: from_site('apps', o)}
-    missing = {name: job for name, job in jobs.items() if not (parts / name).is_dir()}
+    missing = {name: job for name, job in jobs.items() if not ready(parts / name, {'engine': 'fetch_engine.py', 'photo-engine': 'photo_engine.py'}.get(name))}
     with ThreadPoolExecutor(4) as pool:
         for done in [pool.submit(job, parts / name) for name, job in missing.items()]: done.result()
     print('Parts ready in', parts, '- downloaded:', ', '.join(missing) or 'nothing')

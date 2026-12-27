@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build a static, root-origin Folio installation using the pinned existing BentoPDF engine."""
-import argparse, hashlib, json, shutil, tempfile, zipfile, re
+import argparse, hashlib, json, shutil, sys, tempfile, zipfile, re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
 EXPECTED="6a8dde12dde0feb834a2bcd3d8d2f63eeda784fa3644b20a8b904a0d43c67334"
@@ -95,7 +95,8 @@ patch_asset('markdown-to-pdf-*.js',('BentoPDF Markdown Editor','the Markdown edi
 # tests/repaired_test.py attacks them. Remove an entry when BentoPDF itself brings that version or a newer one.
 repaired=ROOT/'vendor/repaired'
 def library(name,file):
- folder,=repaired.glob(name+'-*');shutil.copy2(folder/'LICENSE',out/'assets'/(folder.name+'-LICENSE.txt'))
+ folder,=repaired.glob(name+'-*')
+ if (folder/'LICENSE').is_file():shutil.copy2(folder/'LICENSE',out/'assets'/(folder.name+'-LICENSE.txt'))
  return re.sub(r'\n?//# sourceMappingURL=\S+\s*$','',(folder/file).read_text(encoding='utf-8'))
 def replace_asset(pattern,text,exports):
  f,=(out/'assets').glob(pattern)
@@ -141,10 +142,14 @@ patch_asset('xml-to-pdf-C*.js',('processEntities:!0,','processEntities:!0,htmlEn
 cut('i18n-B*.js','var e=e=>typeof e==`string`,t=()=>','R.createInstance,R.dir,R.init','import R from"./'+own_file('i18next')+'";')
 # A certificate counted as an authority because of an outdated field that the repaired library no longer trusts either (CVE-2026-119190).
 patch_asset('validate-signature-pdf-B*.js',('.getExtension(`basicConstraints`)?.cA===!0','.getExtension({id:`2.5.29.19`})?.cA===!0'))
+# The reader for photos of an iPhone was from 2020. Now libheif 1.23.7 does it, in a worker of Folio's own; same call, same answer.
+replace_asset('heic2any-*.js',(ROOT/'vendor/heic/heic2any.js').read_text(encoding='utf-8'),'export{t};')
+for name in ('libheif.js','libheif.wasm'):shutil.copy2(engine/'folio-heic/libheif-wasm'/name,out/'assets'/name.replace('.','-1.23.7.'))
+shutil.copy2(engine/'folio-heic/libheif-wasm/LICENSE',out/'assets/libheif-LICENSE.txt')
 # AGPL-3.0: offer the corresponding source of this build from the site itself.
 SOURCE=['apps','tools','web','pwa','icons','tests','supabase','vendor','docs']
 with zipfile.ZipFile(out/'folio-source.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and '__pycache__' not in x.parts]):
+ for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[ROOT/'ci'/n for n in ('engines.toml','engine-files.sha256','bundled-parts.cdx.json')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and '__pycache__' not in x.parts]):
   if f.name=='CLAUDE.md' or 'internal' in f.relative_to(ROOT).parts:continue # Working notes, not source.
   info=zipfile.ZipInfo('folio-source/'+f.relative_to(ROOT).as_posix(),(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,f.read_bytes())
 manifest={'id':'/workspace/','name':'Folio — Document Workspace','short_name':'Folio','start_url':'/workspace/','scope':'/','display':'standalone','background_color':'#f6f6f7','theme_color':'#202020','icons':[{'src':f'/icons/icon-{s}.png','sizes':f'{s}x{s}','type':'image/png','purpose':'any'} for s in [192,512]]}
@@ -220,6 +225,14 @@ for id,folder in [('office','libreoffice-wasm'),('ocr','folio-ocr'),('advanced',
   if id=='ocr' and not (engine/folder/'worker.min.js').is_file():continue
   if id=='advanced' and not (engine/folder/'pymupdf/dist/index.js').is_file():continue
   shutil.copytree(engine/folder,out/folder)
+  if id=='advanced':
+   # Its loader names each Python package. Two are newer here, see tools/fetch_engine.py.
+   f=out/folder/'pymupdf/dist/index.js';text=f.read_text(encoding='utf-8')
+   for name,old in [('pymupdf','pymupdf-1.26.3-cp313-none-pyodide_2025_0_wasm32.whl'),('fonttools','fonttools-4.56.0-py3-none-any.whl')]:
+    wheel,=(out/folder/'pymupdf/assets').glob(name+'-*.whl')
+    if text.count(old)!=1:raise SystemExit(f'{f.name}: {old} is not where it was, check the engine version')
+    text=text.replace(old,wheel.name)
+   f.write_text(text,encoding='utf-8')
   if id=='ocr':
    for f in (ROOT/'vendor/tessdata').glob('*.gz'):shutil.copy2(f,out/folder/'lang'/f.name)
   add_pack(id,files_under(folder))
@@ -229,6 +242,11 @@ if a.office_editor:
  f,=(out/'assets').glob('xlsx-D*.js');text=f.read_text(encoding='utf-8');start,end='var i={};i.version=`0.20.3`;',',tx={parse_xlscfb:';head,rest=text.partition(start)[::2];body,tail=rest.partition(end)[::2]
  if not rest or not tail or '\n' in head or head.count('import')!=2:raise SystemExit(f'{f.name}: not the expected SheetJS, check the engine version')
  (out/'office-editor/libs/sheetjs/xlsx.full.min.js').write_text('/*! SheetJS 0.20.3 (C) 2013-present SheetJS -- http://sheetjs.com, Apache-2.0 */\nvar XLSX=(()=>{var e=()=>{},r=e,t,n;'+start+body+end+tail.partition('};export{')[0]+'};tx.version=i.version;return tx})();\n',encoding='utf-8')
+ # RequireJS 2.3.6 and Underscore 1.13.6 have published holes (CVE-2024-38999, CVE-2026-27601).
+ for name,old,place in [('requirejs','RequireJS 2.3.6','requirejs/require.js'),('underscore','Underscore.js 1.13.6','underscore/underscore-min.js')]:
+  f=out/'office-editor/web-apps/vendor'/place
+  if old not in f.read_text(encoding='utf-8'):raise SystemExit(f'{f.name}: not the expected version, check the Office editor')
+  f.write_text(library(name,{'requirejs':'require.js','underscore':'underscore-umd-min.js'}[name]),encoding='utf-8')
  add_pack('editor',files_under('office-editor'))
 if a.photo_engine:
  shutil.copytree(a.photo_engine,out/'photo-engine');add_pack('photo',files_under('photo-engine'))
@@ -262,5 +280,7 @@ security_headers();digest.update((out/'_headers').read_bytes())
 cat={'apps':bool(a.apps),'version':'v14-'+digest.hexdigest()[:12],'packs':packs,'chunks':chunks,'shell':shell}
 (out/'pwa-catalog.json').write_text(json.dumps(cat))
 (out/'sw.js').write_text((ROOT/'pwa/sw-template.js').read_text().replace('__CATALOG__',json.dumps(cat)))
+# The engines have to be the listed ones, so that an update can't bring back a library that was repaired here.
+sys.path.insert(0,str(ROOT/'tools'));import engines;print('Checked:',engines.check(out))
 print('Static output:',out,'files:',sum(1 for f in out.rglob('*') if f.is_file()),'MiB:',round(sum(f.stat().st_size for f in out.rglob('*') if f.is_file())/2**20,1))
 for id,p in packs.items():print(id,round(p['bytes']/2**20,1),'MiB')

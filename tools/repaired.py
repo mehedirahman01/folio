@@ -5,7 +5,7 @@ Usage: tools/repaired.py          build them again from npm and compare, so nobo
 import filecmp, json, shutil, subprocess, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent / 'vendor/repaired'
-READY = {'dompurify': 'dist/purify.es.mjs', 'papaparse': 'papaparse.min.js', 'node-forge': 'dist/forge.min.js'}  # used as they come
+READY = {'dompurify': 'dist/purify.es.mjs', 'papaparse': 'papaparse.min.js', 'node-forge': 'dist/forge.min.js', 'requirejs': 'require.js', 'underscore': 'underscore-umd-min.js'}  # used as they come
 MADE = {  # only what BentoPDF calls, in one file
     'es-toolkit': 'export { clone, isEmpty, memoize, merge } from "es-toolkit/compat";',
     'fast-xml-parser': 'export { XMLParser } from "fast-xml-parser";',
@@ -15,7 +15,8 @@ def make(out):
         t = Path(t); [shutil.copy2(HERE / f, t / f) for f in ('package.json', 'package-lock.json')]
         subprocess.run(['npm', 'ci', '--ignore-scripts', '--no-audit', '--no-fund', '--silent'], cwd=t, check=True); modules = t / 'node_modules'
         for name, version in json.loads((t / 'package.json').read_text())['dependencies'].items():
-            folder = out / f'{name}-{version}'; folder.mkdir(parents=True); shutil.copy2(modules / name / 'LICENSE', folder / 'LICENSE')
+            folder = out / f'{name}-{version}'; folder.mkdir(parents=True); own = modules / name / 'LICENSE'
+            if own.is_file(): shutil.copy2(own, folder / 'LICENSE')  # RequireJS states its MIT license in the file itself
             if name in READY: shutil.copy2(modules / name / READY[name], folder); continue
             (t / 'entry.mjs').write_text(MADE[name])
             subprocess.run(['node', 'node_modules/esbuild/bin/esbuild', 'entry.mjs', '--bundle', '--format=esm', '--target=es2022', '--log-level=warning', f'--outfile={folder.resolve()}/{name}.mjs'], cwd=t, check=True)
