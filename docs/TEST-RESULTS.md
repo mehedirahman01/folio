@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## Added in v1.15
+
+- Phone screens of the Office editor, `tests/office_editor_test.py`, Chromium on Linux with a phone's size and touch: twelve sections open or create Word,
+  Excel and PowerPoint files, edit them only with the new buttons, save, and read the result with python-docx, openpyxl and python-pptx. Also: a file
+  edited this way becomes a PDF in Folio, 360 × 700 and 740 × 360, dark mode, a simulated iPhone keyboard.
+- `tests/webkit_office_test.py`, WebKitGTK on Linux: open, format, type, insert, save and read one file of each kind.
+- Not tried: a real iPhone, a real Android phone, their keyboards, very large files. List for that: `docs/internal/PHONE-OFFICE-TEST.md`.
+- Known: sorting a table whose first row misses a heading can leave the first line of data in place; the engine takes it for headings.
+
 ## Added in v1.14.1
 
 - Edit PDF, Chromium on Linux: changing the mode without a change asks nothing; typed text and a drawn box are both in the file after changing the mode twice.

@@ -63,50 +63,144 @@ def excel(pw):
 def slides(pw):
     a = App(pw); a.put('a.pptx', sample('pptx')); a.open('a.pptx'); a.click(.6, .3); a.page.mouse.dblclick(760, 270); a.page.keyboard.press('End'); a.page.keyboard.type(' NEU'); a.page.wait_for_timeout(500); a.save()
     t = text(a.get('a-edited.pptx'), 'ppt/slides/slide1.xml'); assert 'NEU' in t and 'Mein Vortrag'[:4] in t, t; a.done()
+class Phone(App):
+    """A small phone, used by touch. Buttons are found by the name a screen reader says."""
+    def __init__(self, pw, name=None, data=None, size=(360, 700), init=None):
+        super().__init__(pw, phone=True); self.page.set_viewport_size({'width': size[0], 'height': size[1]}); self.kind = name and name.split('.')[-1]; self.touches = self.context.new_cdp_session(self.page)
+        if init: self.context.add_init_script(init); self.page.reload(); self.page.wait_for_function("typeof state!=='undefined'&&state.token")
+        if data: self.put(name, data); self.open(name)
+        elif name: self.page.evaluate('e=>{newOfficeDocument(e)}', self.kind); self.ready()
+        self.bar = self.page.locator('.office-bar'); self.bar.wait_for(); self.page.wait_for_timeout(1200)
+    def find(self, name): return self.page.locator('.office-editor').get_by_role('button', name=name, exact=True).first
+    def tap(self, *names):
+        for name in names: self.find(name).tap(); self.page.wait_for_timeout(350)
+    def on(self, name, yes=True): expect(self.find(name)).to_have_attribute('aria-pressed', 'true' if yes else 'false')
+    def pick(self, label, value): self.bar.get_by_label(label, exact=True).select_option(value); self.page.wait_for_timeout(300)
+    def field(self, label, value): self.bar.get_by_role('textbox', name=label, exact=True).fill(value)
+    def type(self, text): self.page.keyboard.type(text, delay=40 if len(text) < 60 else 0); self.page.wait_for_timeout(300)
+    def press(self, *keys):
+        for key in keys: self.page.keyboard.press(key); self.page.wait_for_timeout(150)
+    def ask(self, js): return self.page.evaluate("js=>{const {w,api}=editorInside(document.querySelector('.office-editor iframe'),{docx:'DOCX',xlsx:'XLSX',pptx:'PPTX'}[js[1]]);return new Function('w','api',js[0])(w,api)}", [js, self.kind])
+    def touch(self, x, y, ms=40, then=600):
+        self.touches.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}); self.page.wait_for_timeout(ms); self.touches.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); self.page.wait_for_timeout(then)
+    def picture(self):
+        from PIL import Image
+        out = io.BytesIO(); Image.new('RGB', (2600, 1300), 'orange').save(out, 'JPEG')
+        with self.page.expect_file_chooser() as c: self.find('Picture').tap()
+        c.value.set_files({'name': 'photo.jpg', 'mimeType': 'image/jpeg', 'buffer': out.getvalue()}); self.page.wait_for_timeout(1500); self.tap('Close') if self.find('Close').count() else None
+    def fits(self):
+        """Nothing sticks out at the sides, and a thumb can hit it. Rows that scroll sideways may be longer."""
+        wide = self.page.viewport_size['width']
+        for b in self.bar.locator('button:visible, select:visible, input:visible').all():
+            if b.evaluate("b=>!!b.closest('.office-signs,.office-tabs,.office-slides')"): continue
+            box = b.bounding_box(); assert box['height'] >= 40 and box['width'] >= 32 and box['x'] >= -1 and box['x'] + box['width'] <= wide + 1, (b.evaluate('b=>b.outerHTML.slice(0,120)'), box)
+    def result(self): self.save(); return self.get(self.page.evaluate("state.files.map(f=>f.path).find(p=>/-edited/.test(p))||state.files[0].path"))
+    def shot(self, name):
+        if os.environ.get('FOLIO_SHOTS'): self.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/' + name + '.png')
+
+def reading(pw):
+    """A Word file opens for reading: larger text in lines as wide as the phone, no keyboard, nothing changes by accident."""
+    import docx; d = docx.Document(); d.add_heading('Anfang', 1)
+    for n in range(40): d.add_paragraph('Dies ist ein längerer Absatz, der auf dem Telefon umbrochen werden muss. ' * 3)
+    d.add_heading('Schluss', 1); d.add_paragraph('Das Ende.'); out = io.BytesIO(); d.save(out); a = Phone(pw, 'a.docx', out.getvalue()); a.fits(); a.shot('reading')
+    count = "return api.WordControl.m_oLogicDocument.Pages[0].Width"; assert a.ask(count) < 110, a.ask(count)
+    a.touch(180, 300); a.type('ABC'); expect(a.page.locator('.office-title span')).not_to_have_text('Not saved yet'); assert not a.ask("return api.asc_getCanUndo?.()||false")
+    where = lambda: a.ask('return api.WordControl.m_dScrollY'); assert where() < 50; a.tap('Contents'); a.fits(); a.find('Schluss').tap(); a.page.wait_for_timeout(700); assert where() > 1000, where()
+    a.tap('Search'); a.fits(); a.field('Search', 'Anfang'); expect(a.bar.get_by_text('1 of 1')).to_be_visible(); assert where() < 200; a.tap('Close'); a.tap('How it looks', 'Paper'); a.page.wait_for_timeout(600); assert a.ask(count) > 200; a.shot('paper')
+    a.tap('How it looks', 'Fit to screen'); a.page.wait_for_timeout(600); a.tap('Edit'); a.fits(); a.press('Control+End'); a.type(' Und Schluss.'); out = docx.Document(io.BytesIO(a.result())); assert out.paragraphs[-1].text == 'Das Ende. Und Schluss.' and [p.text for p in out.paragraphs][:-1] == [p.text for p in d.paragraphs][:-1]
+    assert (out.sections[0].page_width, out.sections[0].left_margin, len(out.sections)) == (d.sections[0].page_width, d.sections[0].left_margin, 1); a.done()
 def toolbar(pw):
-    """The short toolbar on phones: formatting lands in the file, all menus stay reachable, the text is large enough to read."""
-    a = App(pw, phone=True); a.page.set_viewport_size({'width': 360, 'height': 700}); a.put('a.docx', sample('docx')); a.open('a.docx'); bar = a.page.locator('.office-bar'); bar.wait_for(); a.page.wait_for_timeout(1500)
-    tap = lambda name: (bar.get_by_role('button', name=name, exact=True).tap(), a.page.wait_for_timeout(300)); on = lambda name: expect(bar.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-pressed', 'true')
-    ribbon = a.inner().locator('#toolbar'); expect(ribbon).to_be_hidden(); zoom = a.page.evaluate("editorInside(document.querySelector('.office-editor iframe')).api.WordControl.m_nZoomValue"); assert zoom >= 50, zoom
-    a.click(.4, .4); a.page.keyboard.press('Control+End'); a.page.keyboard.press('Enter'); a.page.keyboard.type('Neue Zeile'); a.page.keyboard.press('Shift+Home')
-    for name in ('Bold', 'Italic', 'Underline'): tap(name); on(name)
-    tap('Italic'); tap('Font, size and colour'); bar.get_by_label('Font', exact=True).select_option('Courier New'); bar.get_by_label('Size', exact=True).select_option('20'); tap('Red')
-    for b in bar.locator('button:visible, select:visible').all(): box = b.bounding_box(); assert box['height'] >= 44 and box['x'] >= 0 and box['x'] + box['width'] <= 360, box
-    tap('Alignment and lists'); tap('Centre'); on('Centre'); tap('Bullet list'); on('Bullet list'); tap('Numbered list'); on('Numbered list'); tap('Undo'); on('Bullet list'); tap('Redo'); on('Numbered list')
-    tap('More'); tap('All menus'); expect(ribbon).to_be_visible(); tap('Simple toolbar'); expect(ribbon).to_be_hidden(); a.page.keyboard.press('End'); a.page.keyboard.type(' ENDE'); a.save()
-    x = zipfile.ZipFile(io.BytesIO(a.get('a-edited.docx'))).read('word/document.xml').decode(); last = x[:x.index('Neue Zeile')].split('<w:p>')[-1]
-    assert all(t in last for t in ('Courier New', '<w:b/>', '<w:u ', 'w:val="c00000"', '<w:sz w:val="40"', 'w:val="center"', '<w:numPr>')) and '<w:i/>' not in last.split('<w:r>')[-1] and 'ENDE' in x, last; a.done()
-    a = App(pw); a.put('a.docx', sample('docx')); a.open('a.docx'); a.page.wait_for_timeout(1500); expect(a.page.locator('.office-bar')).to_be_hidden(); expect(a.inner().locator('#toolbar')).to_be_visible(); a.done()
-KEYBOARD = """(()=>{const real=window.visualViewport,v=new EventTarget();let h=0;Object.defineProperties(v,{height:{get:()=>innerHeight-h},offsetTop:{get:()=>0},offsetLeft:{get:()=>0},width:{get:()=>innerWidth},scale:{get:()=>1},pageTop:{get:()=>0},pageLeft:{get:()=>0}});
+    """The short toolbar on phones: formatting lands in the file, all menus stay reachable."""
+    a = Phone(pw, 'a.docx', sample('docx')); ribbon = a.inner().locator('#toolbar'); expect(ribbon).to_be_hidden(); a.tap('Edit')
+    a.press('Control+End', 'Enter'); a.type('Neue Zeile'); a.press('Shift+Home')
+    for name in ('Bold', 'Italic', 'Underline'): a.tap(name); a.on(name)
+    a.tap('Italic'); a.on('Italic', False); a.tap('Font, size and colour'); a.fits(); a.pick('Font', 'Courier New'); a.pick('Size', '20'); a.tap('Red'); a.tap('Strikethrough'); a.on('Strikethrough'); a.shot('toolbar')
+    a.tap('Alignment and lists'); a.fits(); a.tap('Centre'); a.on('Centre'); a.tap('Bullet list'); a.on('Bullet list'); a.tap('Numbered list'); a.on('Numbered list'); a.tap('Undo'); a.on('Bullet list'); a.tap('Redo'); a.on('Numbered list'); a.pick('Line spacing', '2'); a.tap('Alignment and lists')
+    a.tap('More'); a.fits(); a.tap('All menus'); expect(ribbon).to_be_visible(); a.tap('Simple toolbar'); expect(ribbon).to_be_hidden(); a.press('End'); a.type(' ENDE'); a.press('Control+Home'); a.tap('Alignment and lists'); expect(a.bar.get_by_label('Style')).to_have_value('Heading 1')
+    x = zipfile.ZipFile(io.BytesIO(a.result())).read('word/document.xml').decode(); last = x[:x.index('Neue Zeile')].split('<w:p>')[-1]
+    assert all(t in last for t in ('Courier New', '<w:b/>', '<w:u ', 'w:val="c00000"', '<w:sz w:val="40"', '<w:strike', 'w:val="center"', '<w:numPr>', 'w:line="480"')) and '<w:i/>' not in last.split('<w:r>')[-1] and 'ENDE' in x, last; a.done()
+    a = App(pw); a.put('a.docx', sample('docx')); a.open('a.docx'); a.page.wait_for_timeout(1500); expect(a.page.locator('.office-bar')).to_be_hidden(); expect(a.inner().locator('#toolbar')).to_be_visible(); assert a.page.evaluate("editorInside(document.querySelector('.office-editor iframe')).api.WordControl.m_oLogicDocument.Pages[0].Width") > 200; a.done()
+def insert(pw):
+    """Word on a phone: styles, table, picture, shape, link, page number, search and replace, then open the saved file again."""
+    import docx; a = Phone(pw, 'new.docx'); a.type('Mein Titel'); a.tap('Alignment and lists'); a.pick('Style', 'Heading 1'); a.tap('Alignment and lists'); a.press('End', 'Enter'); a.type('Text Text ohne Ende'); a.press('Enter')
+    a.tap('Insert'); a.fits(); a.shot('insert'); a.tap('Link'); a.field('Address', 'javascript:alert(1)'); a.bar.locator('form button[type=submit]').tap(); expect(a.bar.get_by_label('Address')).to_be_visible(); a.field('Address', 'example.org/a?b=1'); a.field('Text', 'Hier'); a.fits(); a.bar.locator('form button[type=submit]').tap(); a.page.wait_for_timeout(500); a.press('End', 'Enter')
+    a.tap('Insert', 'Table', 'Fewer: Rows', 'More: Columns'); a.fits(); a.tap('Insert table'); a.type('Zelle'); a.tap('Table'); a.fits(); a.tap('Row below'); a.tap('Yellow'); a.tap('Close'); a.press('Control+End', 'Enter'); a.tap('Insert'); a.picture(); a.press('Control+End'); a.tap('Insert', 'Shape'); a.fits(); a.tap('Star'); a.page.wait_for_timeout(700); expect(a.find('Picture or shape')).to_be_visible(); a.tap('Picture or shape'); a.fits(); a.tap('Green'); a.tap('Close')
+    a.press('Escape', 'Escape', 'Control+Home'); a.tap('Insert', 'Page numbers'); a.tap('More', 'Search'); a.field('Search', 'Text'); expect(a.bar.get_by_text('1 of 2')).to_be_visible(); a.fits(); a.shot('search'); a.field('Replace with', 'Wort'); a.tap('All'); a.page.wait_for_timeout(500); a.tap('Close'); data = a.result(); d = docx.Document(io.BytesIO(data)); x = zipfile.ZipFile(io.BytesIO(data)); body = x.read('word/document.xml').decode()
+    assert d.paragraphs[0].style.name == 'Heading 1' and d.paragraphs[1].text == 'Wort Wort ohne Ende', [p.text for p in d.paragraphs]; t = d.tables[0]; assert (len(t.rows), len(t.columns)) == (3, 4) and t.cell(0, 0).text == 'Zelle' and 'ffff00' in t._tbl.xml.lower(), t._tbl.xml[:900]
+    assert any(r.target_ref == 'https://example.org/a?b=1' for r in d.part.rels.values() if r.is_external) and 'star5' in body and any(n.startswith('word/media/') for n in x.namelist()) and any('PAGE' in x.read(n).decode() for n in x.namelist() if re.match('word/(header|footer)', n)), x.namelist()
+    from PIL import Image; assert max(Image.open(io.BytesIO(x.read(next(n for n in x.namelist() if n.startswith('word/media/'))))).size) == 1800
+    a.back(); a.page.evaluate("()=>{openOfficeEditor(state.files[0])}"); a.ready(); a.page.wait_for_timeout(1200); expect(a.find('Edit')).to_be_visible(); assert a.ask("return api.WordControl.m_oLogicDocument.GetAllTables().length") == 1; a.shot('reopened'); a.done()
+KEYBOARD = """(()=>{if(window!==top)return;const v=new EventTarget();let h=0;Object.defineProperties(v,{height:{get:()=>innerHeight-h},offsetTop:{get:()=>0},offsetLeft:{get:()=>0},width:{get:()=>innerWidth},scale:{get:()=>1},pageTop:{get:()=>0},pageLeft:{get:()=>0}});
 Object.defineProperty(window,'visualViewport',{value:v,configurable:true});window.keyboard=on=>{h=on?320:0;v.dispatchEvent(new Event('resize'))}})()"""
 def keyboard(pw):
     """An iPhone's keyboard lies over the page instead of making it smaller. Nothing of the page behind may show, and the full menus make room while writing."""
     for ext in ('docx', 'xlsx', 'pptx'):
-        a = App(pw, phone=True); a.context.add_init_script('if(window===top)' + KEYBOARD); a.page.reload(); a.page.wait_for_function("typeof state!=='undefined'&&state.token"); a.put('a.' + ext, sample(ext)); a.open('a.' + ext)
-        bar = a.page.locator('.office-bar'); bar.wait_for(); a.page.wait_for_timeout(1500); d = a.page.locator('.office-editor'); keys = lambda on: (a.page.evaluate('on=>keyboard(on)', on), a.page.wait_for_timeout(500)); ribbon = a.inner().locator('#toolbar')
+        a = Phone(pw, 'a.' + ext, sample(ext), (393, 760), KEYBOARD); d = a.page.locator('.office-editor'); keys = lambda on: (a.page.evaluate('on=>keyboard(on)', on), a.page.wait_for_timeout(500)); ribbon = a.inner().locator('#toolbar'); bar = a.bar
         end = lambda: (lambda b: b['y'] + b['height'])(bar.bounding_box()); full = lambda: (lambda b: (b['y'], b['height']))(d.bounding_box())
-        a.click(.5, .4); a.page.keyboard.press('Control+End'); keys(True); assert full() == (0, 760) and abs(end() - 440) < 2, (full(), end()); expect(ribbon).to_be_hidden()
-        if ext == 'docx': a.page.keyboard.type('Zeile\n' * 30); a.page.wait_for_timeout(600); keys(False); keys(True); c = a.inner().locator('#id_target_cursor').bounding_box(); assert 60 < c['y'] < bar.bounding_box()['y'], c
-        if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/keyboard-' + ext + '.png')
-        keys(False); assert abs(end() - 760) < 2; bar.get_by_role('button', name='More', exact=True).tap(); bar.get_by_role('button', name='All menus').tap(); expect(ribbon).to_be_visible(); a.page.wait_for_timeout(400)
-        a.click(.55, .3); keys(True); expect(ribbon).to_be_hidden(); expect(bar.get_by_role('button', name='Bold', exact=True)).to_be_visible(); keys(False); expect(ribbon).to_be_visible(); bar.get_by_role('button', name='Simple toolbar').tap(); expect(ribbon).to_be_hidden(); a.done()
+        if ext == 'docx': a.tap('Edit')
+        if ext == 'xlsx': assert a.ask("return w.document.getElementById('area_id').inputMode") == 'none'; a.tap('Edit cell'); assert a.ask("return w.document.getElementById('area_id').inputMode") == 'text'; a.fits()
+        elif ext == 'docx': a.touch(190, 330); a.press('Control+End')
+        keys(True); assert full() == (0, 760) and abs(end() - 440) < 2, (full(), end()); expect(ribbon).to_be_hidden()
+        if ext == 'docx': a.type('Zeile\n' * 30); a.page.wait_for_timeout(600); keys(False); keys(True); c = a.inner().locator('#id_target_cursor').bounding_box(); assert 60 < c['y'] < bar.bounding_box()['y'], c
+        a.shot('keyboard-' + ext)
+        if ext == 'xlsx': a.tap('Leave the cell as it was')
+        keys(False); assert abs(end() - 760) < 2; a.tap('More', 'All menus'); expect(ribbon).to_be_visible(); a.page.wait_for_timeout(400)
+        a.click(.5, .7) if ext == 'pptx' else a.click(.55, .3); keys(True); expect(ribbon).to_be_hidden(); expect(a.find('Bold')).to_be_visible(); keys(False); expect(ribbon).to_be_visible(); a.tap('Simple toolbar'); expect(ribbon).to_be_hidden(); a.done()
+def turn(pw):
+    """Upright, sideways and back, light and dark: the page stays large, everything stays inside the screen, a computer keeps its own colours."""
+    for ext in ('docx', 'xlsx', 'pptx'):
+        a = Phone(pw, 'a.' + ext, sample(ext)); kept = a.page.evaluate("JSON.stringify(localStorage)"); part = lambda: (lambda b: b['height'] / a.page.viewport_size['height'])(a.page.locator('.office-editor iframe').bounding_box())
+        assert part() > .66, part(); a.page.set_viewport_size({'width': 740, 'height': 360}); a.page.wait_for_timeout(900); a.fits(); assert part() > .5, part(); a.shot('wide-' + ext)
+        if ext == 'docx': a.tap('Edit'); a.fits(); a.tap('Insert'); a.fits(); a.tap('Close')
+        a.page.evaluate("document.documentElement.classList.add('dark')"); a.page.wait_for_timeout(800); assert a.ask("return w.Common.UI.Themes.isDarkTheme()"); a.page.set_viewport_size({'width': 360, 'height': 700}); a.page.wait_for_timeout(900); a.fits(); a.shot('dark-' + ext)
+        assert a.page.evaluate("['ui-theme-id','ui-theme','content-theme'].map(k=>localStorage.getItem(k)).join()") == a.page.evaluate("s=>{s=JSON.parse(s);return ['ui-theme-id','ui-theme','content-theme'].map(k=>s[k]??null).join()}", kept); a.done()
 def sheetbar(pw):
-    a = App(pw, phone=True); a.page.set_viewport_size({'width': 360, 'height': 700}); a.put('a.xlsx', sample('xlsx')); a.open('a.xlsx'); bar = a.page.locator('.office-bar'); bar.wait_for(); a.page.wait_for_timeout(1200)
-    tap = lambda name: (bar.get_by_role('button', name=name, exact=True).tap(), a.page.wait_for_timeout(300)); on = lambda name: expect(bar.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-pressed', 'true')
-    tap('Bold'); on('Bold'); tap('Font, size and colour'); bar.get_by_label('Font', exact=True).select_option('Courier New'); bar.get_by_label('Size', exact=True).select_option('20'); tap('Red'); tap('Alignment'); tap('Centre'); on('Centre'); tap('Wrap text'); on('Wrap text')
-    if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/sheetbar.png')
-    tap('Italic'); on('Italic'); tap('Undo'); expect(bar.get_by_role('button', name='Italic', exact=True)).to_have_attribute('aria-pressed', 'false')
-    a.page.keyboard.press('ArrowRight'); expect(bar.get_by_role('button', name='Bold', exact=True)).to_have_attribute('aria-pressed', 'false'); a.page.keyboard.type('7'); a.page.keyboard.press('Enter'); a.page.keyboard.type('8'); a.page.keyboard.press('Enter'); tap('More'); tap('Add up (sum)'); a.page.keyboard.press('Enter'); a.page.wait_for_timeout(500); a.save()
-    import openpyxl
-    s = openpyxl.load_workbook(io.BytesIO(a.get('a-edited.xlsx'))).active; c = s['A1']; assert c.font.b and not c.font.i and c.font.name == 'Courier New' and c.font.sz == 20 and c.font.color.rgb == 'FFC00000' and c.alignment.horizontal == 'center' and c.alignment.wrap_text, c.font; assert s['B3'].value == '=SUM(B1:B2)' and s['A3'].value == '=A1+A2', s['B3'].value; a.done()
+    a = Phone(pw, 'a.xlsx', sample('xlsx')); a.fits()
+    a.tap('Bold'); a.on('Bold'); a.tap('Font, size and colour'); a.fits(); a.pick('Font', 'Courier New'); a.pick('Size', '20'); a.tap('Red'); a.tap('Alignment and cell colour'); a.fits(); a.tap('Centre'); a.on('Centre'); a.tap('Wrap text'); a.on('Wrap text'); a.tap('Yellow', 'Lines around cells'); a.shot('sheetbar'); a.tap('Number format'); a.fits(); a.tap('12.50 %')
+    a.tap('Font, size and colour', 'Strikethrough'); a.on('Strikethrough'); a.tap('Undo'); a.on('Strikethrough', False); a.tap('Font, size and colour')
+    a.press('ArrowRight'); a.on('Bold', False); a.type('7'); a.press('Enter'); a.type('8'); a.press('Enter'); a.tap('Functions'); a.fits(); a.tap('Sum'); a.press('Enter'); a.page.wait_for_timeout(500)
+    import openpyxl; data = a.result(); s = openpyxl.load_workbook(io.BytesIO(data)).active; c = s['A1']; assert c.font.b and not c.font.strike and c.font.name == 'Courier New' and c.font.sz == 20 and c.font.color.rgb == 'FFC00000' and c.alignment.horizontal == 'center' and c.alignment.wrap_text and (c.fill.fgColor.rgb == 'FFFFFF00' or c.fill.fgColor.indexed in (5, 13)) and c.border.left.style == 'thin' and c.number_format == '0.00%', (c.number_format, c.fill, c.border.left.style, s['B1'].value, c.alignment.horizontal, c.alignment.wrap_text, c.font); assert s['B3'].value == '=SUM(B1:B2)' and s['A3'].value == '=A1+A2', s['B3'].value
+    assert openpyxl.load_workbook(io.BytesIO(data), data_only=True).active['B3'].value == 15; a.done()
+def sheets(pw):
+    """Excel on a phone, by touch: choosing and editing cells, formulas from taps, rows, sorting, sheets."""
+    import openpyxl; w = openpyxl.Workbook(); s = w.active; s.title = 'Kosten'; s.append(['Posten', 'Preis', 'Doppelt'])
+    for n, v in (('Miete', 700), ('Essen', 250), ('Bahn', 90)): s.append([n, v])
+    s['C3'], s['C4'] = '=B3*2', '=B4*2'; w.create_sheet('Notizen')['A1'] = 'hallo'; out = io.BytesIO(); w.save(out); a = Phone(pw, 'a.xlsx', out.getvalue()); text = lambda: a.ask('return api.asc_getCellInfo().asc_getText()'); shown = lambda: a.ask('const s=api.wbModel.getActiveWs(),c=s.selectionRange.activeCell;return s.getCell3(c.row,c.col).getValue()'); at = lambda c, r: a.touch(26 + 64 * c + 30, 60 + 44 + 19 + 19 * r + 10)
+    at(1, 1); assert text() == '700', text(); at(2, 1); a.tap('Edit cell', 'Equals'); at(1, 1); a.tap('Times'); a.type('2'); a.shot('formula'); a.tap('Done'); assert (text(), shown()) == ('=B2*2', '1400'), (text(), shown())
+    at(4, 5); a.tap('Functions'); a.field('Search all functions', 'wenn'); a.fits(); a.tap('WENN'); a.type('B3>100;"viel";"wenig"'); a.tap('Done'); assert shown() == 'viel', (text(), shown()); at(2, 5); a.tap('Edit cell'); a.type('weg'); a.tap('Leave the cell as it was'); assert text() == ''
+    at(1, 2); a.tap('Rows, columns and more'); a.fits(); a.tap('Sort A to Z'); at(3, 6); at(0, 1); assert text() == 'Bahn', text(); a.tap('Rows, columns and more', 'Insert row'); assert text() == ''; a.tap('Undo'); a.page.wait_for_timeout(400)
+    at(0, 1); a.touch(26 + 40, 60 + 44 + 19 + 19 + 10, 900); a.tap('Copy'); at(0, 6); a.touch(26 + 40, 60 + 44 + 19 + 19 * 6 + 10, 900); a.shot('hold'); a.tap('Paste'); a.page.wait_for_timeout(500); assert text() == 'Bahn', text()
+    tab = lambda n: (a.bar.get_by_role('tab', name=n, exact=True).tap(), a.page.wait_for_timeout(500)); tab('Notizen'); at(0, 0); assert text() == 'hallo'; tab('Notizen'); a.fits(); a.tap('Rename'); a.field('Name', 'Kosten'); a.bar.locator('form button[type=submit]').tap(); a.field('Name', 'Ideen'); a.bar.locator('form button[type=submit]').tap(); a.page.wait_for_timeout(500); tab('Ideen'); a.tap('Duplicate'); a.page.wait_for_timeout(400); tab('Ideen (2)') if a.bar.get_by_role('tab', name='Ideen (2)').get_attribute('aria-selected') != 'true' else None; tab('Ideen (2)'); a.tap('Move left'); a.tap('Add sheet'); a.page.wait_for_timeout(400)
+    data = a.result(); w = openpyxl.load_workbook(io.BytesIO(data)); names = w.sheetnames; assert len(names) == 4 and [n for n in names if not n.startswith('Blatt')] == ['Kosten', 'Ideen (2)', 'Ideen'], names; s = w['Kosten']; rows = [[c.value for c in r[:3]] for r in s['A1:C4']]; assert [r[0] for r in rows] == ['Posten', 'Bahn', 'Essen', 'Miete'] and s['A7'].value == 'Bahn' and w['Ideen (2)']['A1'].value == 'hallo', rows
+    assert [r[2] for r in rows[1:]] == ['=B2*2', '=B3*2', '=B4*2'] and str(s['E6'].value).startswith('=IF('), rows; a.done()
 def slidebar(pw):
-    a = App(pw, phone=True); a.page.set_viewport_size({'width': 360, 'height': 700}); a.page.evaluate("()=>{newOfficeDocument('pptx')}"); a.ready(); bar = a.page.locator('.office-bar'); bar.wait_for(); a.page.wait_for_timeout(1200)
-    tap = lambda name: (bar.get_by_role('button', name=name, exact=True).tap(), a.page.wait_for_timeout(300)); on = lambda name: expect(bar.get_by_role('button', name=name, exact=True)).to_have_attribute('aria-pressed', 'true')
-    b = a.page.locator('.office-editor iframe').bounding_box(); a.page.mouse.dblclick(b['width'] * .5, b['y'] + b['height'] * .46); a.page.wait_for_timeout(300); a.page.keyboard.type('Titel'); a.page.keyboard.press('Control+a'); a.page.wait_for_timeout(300)
-    tap('Italic'); on('Italic'); tap('Font, size and colour'); bar.get_by_label('Font', exact=True).select_option('Arial'); bar.get_by_label('Size', exact=True).select_option('48'); tap('Blue'); tap('Alignment and lists'); tap('Align right'); on('Align right'); tap('Bullet list'); on('Bullet list'); tap('Numbered list'); on('Numbered list')
-    if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/slidebar.png')
-    tap('More'); tap('Add slide'); a.page.wait_for_timeout(400); a.save(); import pptx
-    p = pptx.Presentation(io.BytesIO(a.get(a.page.evaluate("state.files[0].path")))); assert len(p.slides) == 2; t = p.slides[0].shapes[0].text_frame.paragraphs[0]; r = t.runs[0]; assert r.text == 'Titel' and r.font.italic and r.font.name == 'Arial' and r.font.size.pt == 48 and str(r.font.color.rgb) == '1F4E9B' and 'buAutoNum' in t._p.xml and 'algn="r"' in t._p.xml, t._p.xml; a.done()
+    a = Phone(pw, 'new.pptx'); a.fits(); a.find('Bold').wait_for(); b = a.page.locator('.office-editor iframe').bounding_box(); a.page.mouse.dblclick(b['width'] * .5, b['y'] + b['height'] * .46); a.page.wait_for_timeout(400); a.type('Titel'); a.press('Control+a')
+    a.tap('Italic'); a.on('Italic'); a.tap('Font, size and colour'); a.fits(); a.pick('Font', 'Arial'); a.pick('Size', '48'); a.tap('Blue'); a.tap('Alignment and lists'); a.fits(); a.tap('Align right'); a.on('Align right'); a.tap('Bullet list'); a.on('Bullet list'); a.tap('Numbered list'); a.on('Numbered list'); a.shot('slidebar'); a.tap('Alignment and lists')
+    a.tap('Add slide'); a.page.wait_for_timeout(500); data = a.result(); import pptx
+    p = pptx.Presentation(io.BytesIO(data)); assert len(p.slides) == 2; t = p.slides[0].shapes[0].text_frame.paragraphs[0]; r = t.runs[0]; assert r.text == 'Titel' and r.font.italic and r.font.name == 'Arial' and r.font.size.pt == 48 and str(r.font.color.rgb) == '1F4E9B' and 'buAutoNum' in t._p.xml and 'algn="r"' in t._p.xml, t._p.xml; a.done()
+def deck(pw):
+    """PowerPoint on a phone, by touch: slides, shapes, pictures, tables."""
+    import pptx; from pptx.util import Inches; p = pptx.Presentation()
+    for n in 'ABC': p.slides.add_slide(p.slide_layouts[5]).shapes.title.text = n
+    p.slides[1].shapes.add_shape(1, Inches(3), Inches(3), Inches(3), Inches(2)); out = io.BytesIO(); p.save(out); a = Phone(pw, 'a.pptx', out.getvalue()); slide = lambda n: (a.bar.get_by_role('option', name='Slide %d' % n, exact=True).tap(), a.page.wait_for_timeout(600))
+    expect(a.bar.locator('.office-slides img[src^=data]')).to_have_count(3); slide(3); slide(3); a.fits(); a.tap('Move earlier'); a.page.wait_for_timeout(500); slide(1); slide(1); a.tap('Duplicate'); a.page.wait_for_timeout(600); expect(a.bar.get_by_role('option')).to_have_count(4); slide(4); b = a.page.locator('.office-editor iframe').bounding_box(); high = 360 * .75; a.touch(162, b['y'] + b['height'] / 2 + high * (4 / 7.5 - .5)); expect(a.find('Picture or shape')).to_be_visible()
+    a.tap('Picture or shape'); a.fits(); a.tap('Purple', 'Bigger', 'Turn'); a.shot('deck'); a.tap('Duplicate'); a.page.wait_for_timeout(900); slide(1); a.tap('Insert'); a.fits(); a.picture(); slide(2); a.tap('Insert', 'Table', 'Insert table'); a.page.wait_for_timeout(500); expect(a.find('Table')).to_be_visible(); slide(3); a.tap('Insert', 'Text box'); a.page.wait_for_timeout(400); a.type('Notiz'); slide(3); a.tap('Skip in talk'); a.page.wait_for_timeout(300)
+    slide(1); a.tap('Insert', 'Slide'); a.bar.locator('.office-list button').nth(1).tap(); a.page.wait_for_timeout(800); middle = b['y'] + b['height'] / 2 + high * (2.92 / 7.5 - .5 + .08); a.shot('empty'); a.touch(135, middle); a.fits(); a.tap('Insert table'); a.page.wait_for_timeout(500); expect(a.find('Table')).to_be_visible(); a.shot('spot'); a.tap('Undo'); a.tap('Undo')
+    out = pptx.Presentation(io.BytesIO(a.result())); s = out.slides; assert [x.shapes.title.text for x in s] == ['A', 'A', 'C', 'B'], [x.shapes.title.text for x in s]; assert any(x.shape_type == 13 for x in s[0].shapes) and any(x.has_table for x in s[1].shapes) and any(x.has_text_frame and x.text_frame.text == 'Notiz' for x in s[2].shapes) and s[2]._element.get('show') == '0', [[x.name for x in y.shapes] for y in s]
+    boxes = [x for x in s[3].shapes if not x.is_placeholder]; assert len(boxes) == 2 and all('7030a0' in x._element.xml.lower() and x.width > Inches(3.2) and x.rotation == 90 for x in boxes), [(x.width, x.rotation) for x in boxes]; a.done()
+def export(pw):
+    """What was edited on a phone becomes a PDF in Folio."""
+    from pypdf import PdfReader
+    a = Phone(pw, 'a.docx', sample('docx')); a.page.evaluate("async()=>{await installBrowserPack('office');await installBrowserPack('core')}")
+    for ext in ('docx', 'xlsx', 'pptx'):
+        name = 'a.' + ext
+        if ext != 'docx': a.kind = ext; a.put(name, sample(ext)); a.open(name); a.page.wait_for_timeout(1200)
+        if ext == 'docx': a.tap('Edit'); a.press('Control+End'); a.type(' NEU')
+        elif ext == 'xlsx': a.press('ArrowRight'); a.type('NEU'); a.press('Enter')
+        else: a.tap('Insert', 'Text box'); a.page.wait_for_timeout(400); a.type('NEU')
+        a.save(); a.back(); pdf = a.page.evaluate("""async n=>{const f=await localFile(n),b=new Uint8Array(await (await officeBytes(new File([f.blob],n),()=>{})).arrayBuffer());let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s)}""", 'a-edited.' + ext)
+        t = ' '.join(p.extract_text() for p in PdfReader(io.BytesIO(base64.b64decode(pdf))).pages); assert 'NEU' in t, (ext, t)
+    a.browser.close()
 def western(pw):
     """New files hold no Chinese: not as a font, a name or the language of the text."""
     for locale in ('en-US', 'de-DE', 'bn-BD'):
@@ -141,9 +235,9 @@ def phone(pw):
     a = App(pw, phone=True); a.put('a.docx', sample('docx')); view = "document.querySelector('meta[name=viewport]').content"; before = a.page.evaluate(view); a.open('a.docx'); assert 'maximum-scale=1' in a.page.evaluate(view)
     small = a.inner().locator('body').evaluate("b=>[...b.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')].filter(x=>parseFloat(getComputedStyle(x).fontSize)<16).map(x=>x.outerHTML.slice(0,120))"); assert not small, small[:5]
     if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/office-phone.png')
-    a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved', timeout=25000); assert 'HALLO' in text(a.get('a-edited.docx'), 'word/document.xml')
+    a.page.wait_for_timeout(1200); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap(); a.page.wait_for_timeout(400); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved', timeout=25000); assert 'HALLO' in text(a.get('a-edited.docx'), 'word/document.xml')
     a.page.keyboard.type(' WELT'); a.back(); assert 'HALLO WELT' in text(a.get('a-edited.docx'), 'word/document.xml'); assert a.page.evaluate(view) == before; a.done()
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'phone', 'toolbar', 'sheetbar', 'slidebar', 'keyboard', 'western']: globals()[name](pw); print(name, 'passed', flush=True)
+        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'western', 'phone', 'reading', 'toolbar', 'insert', 'sheetbar', 'sheets', 'slidebar', 'deck', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)

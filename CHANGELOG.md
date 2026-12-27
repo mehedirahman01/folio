@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15
+
+- Word, Excel and PowerPoint have their own screens on phones, made for a thumb. The computer version stays as it was.
+- Word opens files for reading: the lines fit the screen, with contents, search and larger letters. "Edit" starts writing. The file keeps its paper size.
+- Word on phones: styles, line spacing, lists, tables, pictures, shapes, links, page numbers, search and replace.
+- Excel on phones: sheets as tabs, keys for formulas, all functions with search, number formats, cell colours, rows and columns, sorting and filters. The keyboard only opens when you want to type.
+- PowerPoint on phones: a strip with all slides, add, move, duplicate or skip slides, layouts, text boxes, pictures, shapes and tables.
+- All three follow dark mode and use the screen when the phone is turned. "All menus" still shows everything.
+
 ## 1.14.1
 
 - Fix: in Edit PDF, changing from "Mark up" to "Change text" warned about lost changes although nothing had been changed. Now nothing is asked, and changes you did make are taken along, in both directions.

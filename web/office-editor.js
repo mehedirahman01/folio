@@ -49,7 +49,7 @@ async function openOfficeEditor(file,isNew=''){
   else if(type==='document:error'){const error=Error(payload.message||'The editor could not open this file.');if(!opened){wait.replaceChildren(el('p','',error.message),button('Close',()=>shut(true),'primary'))}answer(id,false,error)}
  };
  /* The file counts as opened a moment before the editor takes commands. */
- function addBar(tries=60){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d);if(bar)d.append(bar);else if(tries)setTimeout(()=>addBar(tries-1),250)}
+ function addBar(tries=60){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,!!isNew);if(bar)d.append(bar);else if(tries)setTimeout(()=>addBar(tries-1),250)}
  let loading=false;async function load(){if(loading)return;loading=true;try{const buffer=await (blank?await fetch(blank):await fileBlob(file)).arrayBuffer();await send('document:open-buffer',{fileName:file.name,buffer,readonly:false},[buffer])}catch(e){if(!opened&&!closed)wait.replaceChildren(el('p','',e.message),button('Close',()=>shut(true),'primary'))}}
  async function shut(force=false){
   /* The editor reports changes with a short delay, so ask before leaving: the last key may be younger than that. */
@@ -58,7 +58,7 @@ async function openOfficeEditor(file,isNew=''){
   closed=true;bar?._stop();heldPaths.delete(target);touched(500);clearTimeout(timer);freeZoom();window.removeEventListener('message',listen);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);frame.src='about:blank';d.close();d.remove();if(target)refresh()
  }
  const leaving=e=>{if(dirty&&opened)e.preventDefault()},hidden=()=>{if(document.hidden&&dirty&&opened)save().catch(()=>{})};
- const saveButton=button('Save',()=>save().then(()=>{toast('Saved '+target,true);frame.focus()}).catch(()=>{}),'primary'),shareButton=button('Share',async()=>{try{if(dirty||!target)await save();const f=await localFile(target);shareDocument(f.blob,filename(target),target)}catch{}},'secondary');saveButton.disabled=shareButton.disabled=true;
+ const saveButton=button('Save',()=>save().then(()=>{toast('Saved '+target,true);frame.focus()}).catch(()=>{}),'primary'),shareButton=button('Share',async()=>{try{if(dirty||!target)await save();const f=await localFile(target);shareDocument(f.blob,filename(target),target)}catch{}},'secondary');saveButton.disabled=shareButton.disabled=true;saveButton.classList.add('office-save');shareButton.classList.add('office-share');d._share=()=>shareButton.onclick();
  const title=el('div','office-title');title.append(name,status);head.append(backButton(()=>shut(),'secondary'),title,shareButton,saveButton);
  wait.append(el('p','','Opening the editor…'),el('p','muted','The first time takes longer: about 45 MB are downloaded and kept on this device.'));
  d.setAttribute('aria-label','Office editor');frame.title='Office editor';d.append(head,frame,wait);d.addEventListener('cancel',e=>{e.preventDefault();shut()});
