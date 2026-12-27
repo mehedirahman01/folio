@@ -1383,6 +1383,110 @@
   },
   {
    "type": "library",
+   "name": "@noble/ciphers",
+   "version": "2.5.0",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "f0607a559c05ac07b1efbfccbb75011e1a132b1a1df25734c97c681b2861ca9f6e5c32c1544e0ba0840227239c4089e653bb3b19c4f48ea6b7566eda4eeed7c3"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "MIT"
+     }
+    }
+   ],
+   "purl": "pkg:npm/%40noble/ciphers@2.5.0",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/@noble/ciphers/-/ciphers-2.5.0.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@noble/curves",
+   "version": "2.5.2",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "ddb53f10576177430ea993ad9db6372e5794313e19168189c525a8f2f6649839ecc5c4378943c727417d3d5ea7407a374406801bd546cbf38961050293dde679"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "MIT"
+     }
+    }
+   ],
+   "purl": "pkg:npm/%40noble/curves@2.5.2",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/@noble/curves/-/curves-2.5.2.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@noble/hashes",
+   "version": "2.5.1",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "9a19c118e1059e032aba9cd56777cdd24883adbe5230cf665e71b7144e05954491fb0465694af53f9186bd373b69a8997d6e59b43c0f3082eecbb232369204e2"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "MIT"
+     }
+    }
+   ],
+   "purl": "pkg:npm/%40noble/hashes@2.5.1",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.5.1.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@noble/post-quantum",
+   "version": "0.8.1",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "674c5c15a2df5119cb54ebf972bd9afbe212687c5877c6bad65240623c0c61f11666f842ead75a69c48ae6622e2d39c312354dabadc21c9bfd6385e6e2b0ddbe"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "MIT"
+     }
+    }
+   ],
+   "purl": "pkg:npm/%40noble/post-quantum@0.8.1",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.8.1.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "@nodable/entities",
    "version": "3.1.0",
    "description": "through vendor/repaired",
@@ -1534,6 +1638,32 @@
     {
      "type": "distribution",
      "url": "https://registry.npmjs.org/@retejs/lit-plugin/-/lit-plugin-2.0.7.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "@scure/base",
+   "version": "2.5.1",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "a62dfc0a39387cf5337dfa2cd752f781fef0e5640c718d4f506f7a4fb14d6fb38e754c69bc968a83f482494fcef31683aa825d71f0e3d70ddbcfbe70616e9fa9"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "MIT"
+     }
+    }
+   ],
+   "purl": "pkg:npm/%40scure/base@2.5.1",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/@scure/base/-/base-2.5.1.tgz"
     }
    ]
   },
@@ -2548,6 +2678,32 @@
     {
      "type": "distribution",
      "url": "https://registry.npmjs.org/acorn/-/acorn-8.16.0.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "age-encryption",
+   "version": "0.4.0",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "9450bab7fc1b320094c5588d247db47b0ec0af3a1bc3f8923474141379a571032aa39b2974b634feb5a079e1112009df399fd301ce3e9c01a31a50a5104153ae"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "BSD-3-Clause"
+     }
+    }
+   ],
+   "purl": "pkg:npm/age-encryption@0.4.0",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/age-encryption/-/age-encryption-0.4.0.tgz"
     }
    ]
   },
@@ -7254,6 +7410,32 @@
     {
      "type": "distribution",
      "url": "https://registry.npmjs.org/punycode.js/-/punycode.js-2.3.1.tgz"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "name": "qr",
+   "version": "0.7.2",
+   "description": "through vendor/repaired",
+   "hashes": [
+    {
+     "alg": "SHA-512",
+     "content": "ca8bd846e69c2412641bd7d64b0701d9b29986be7c734e03a4e5e0b8353eac0028259762ebf2770ed9689a42aa75dd4cbad229b482be922816993ecb2b3f32ec"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "(MIT OR Apache-2.0)"
+     }
+    }
+   ],
+   "purl": "pkg:npm/qr@0.7.2",
+   "externalReferences": [
+    {
+     "type": "distribution",
+     "url": "https://registry.npmjs.org/qr/-/qr-0.7.2.tgz"
     }
    ]
   },

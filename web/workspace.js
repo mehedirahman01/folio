@@ -31,9 +31,9 @@ function shareDocument(blob,name,path='',taken){
  const rows=el('div','line-list');let d;const shut=()=>d.close(),choice=(ico,label,note,run)=>rows.append(lineRow(ico,label,note,run));
  if(canShareFiles())choice('share','Send with an app','WhatsApp, Mail, AirDrop and others on this device',async()=>{shut();if(await shareBlob(blob,name))taken?.()});
  const page=tab=>async()=>{shut();if(previewDialog().open)closePreview();await document.querySelector('.office-editor')?._leaveForShare();sharePreset={tab,file:path?null:new File([blob],safeName(name),{type:blob.type}),path};taken?.();show('send')};
- choice('link','Google Drive link','From your own Drive, until you stop sharing',page(0));
- choice('clock','Temporary link','Up to 48 hours, for files that are not private',page(1));
- choice('user','Send to a Folio user','Straight to another account',page(2));
+ choice('user','Send to a Folio user','End-to-end encrypted, to another account',page(2));
+ choice('link','Encrypted link','Opens without an account, for up to 48 hours',page(1));
+ choice('cloud','Google Drive link','For big files. Google can open them',page(0));
  const head=el('div','sheet-file'),text=el('span');text.append(nameLine(name),el('small','muted',size(blob.size)));head.append(paper({name,path:path||name,size:blob.size,modified:0,blob}),text);d=openSheet('Share',head,rows);d.classList.add('share-panel')
 }
 function previewUnsaved(blob,name,actions=[],password=''){return openPreview({name,path:name,size:blob.size,blob,actions,password})}

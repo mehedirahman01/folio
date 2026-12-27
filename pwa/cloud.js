@@ -118,13 +118,15 @@ async function sendWaitingReports(){
  if(!navigator.onLine)return;await withLock('folio-reports',async()=>{let queue=await getMeta('reports')||[];while(queue.length){try{await sendReport(queue[0])}catch(e){if(e.status!==400)return}queue=queue.slice(1);await saveMeta('reports',queue)}}).catch(()=>{})
 }
 window.addEventListener('online',sendWaitingReports);
+/* The keys of this device stay, so that it is the same device after signing in again. */
+async function dropSession(){cloudEnabled=false;try{await sbCall('/auth/v1/logout?scope=local','POST',{})}catch{}cloudSession=null;driveToken=null;cloudConnection=null;cloudLast=null;cloudError=null;await saveSession();await saveSyncChoice()}
 async function browserConnected(d){
  const a=d.action;await restoreSession();
  if(a==='status')return cloudStatus();
  if(a==='signin'||a==='signup'){if(cloudBusy)throw Error('Wait for the current sync to finish');cloudEnabled=false;cloudSession=null;cloudConnection=null;cloudLast=null;cloudError=null;
  if(typeof d.email!=='string'||typeof d.password!=='string'||d.password.length<8)throw Error('Enter email and password (8+ characters)');
  const r=await sbCall(a==='signup'?'/auth/v1/signup':'/auth/v1/token?grant_type=password','POST',{email:d.email,password:d.password},false,{},false);if(!r.access_token)return {confirmation:true};cloudSession=r;cloudSession.expires_at??=Date.now()/1000+(r.expires_in||3600);await saveSession();await saveSyncChoice();return cloudStatus()}
- if(a==='signout'){if(cloudBusy)throw Error('Pause sync and wait for the current pass before signing out');cloudEnabled=false;try{await sbCall('/auth/v1/logout?scope=local','POST',{})}catch{}cloudSession=null;driveToken=null;cloudConnection=null;cloudLast=null;cloudError=null;await saveSession();await saveSyncChoice();return cloudStatus()}
+ if(a==='signout'){if(cloudBusy)throw Error('Pause sync and wait for the current pass before signing out');await dropSession();return cloudStatus()}
  /* Straight to Google and back to this address, so that Google names Folio's own address and not the account server's. */
  if(a==='google-start'&&(await cloudConfig())?.google_client_id){const nonce=randomText(),state='signin.'+randomText();await saveMeta('google-signin',{nonce,state,at:Date.now()});
   const hashed=[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(nonce)))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -137,12 +139,12 @@ async function browserConnected(d){
   if(cloudSession?.user.id===r.user.id){cloudSession=r;cloudSession.expires_at??=Date.now()/1000+(r.expires_in||3600);await saveSession();return cloudStatus()}
   if(cloudSession)await sbCall('/auth/v1/logout?scope=local','POST',{}).catch(()=>{});
   cloudEnabled=false;cloudConnection=null;cloudLast=null;cloudError=null;driveToken=null;cloudSession=r;cloudSession.expires_at??=Date.now()/1000+(r.expires_in||3600);await saveSession();await saveSyncChoice();return cloudStatus()}
- if(a==='delete-account'){if(cloudBusy)throw Error('Wait for the current sync to finish');await sbCall('/functions/v1/account','POST',{action:'delete'});await rememberSync(null,false);cloudEnabled=false;cloudSession=null;driveToken=null;cloudConnection=null;cloudLast=null;cloudError=null;await saveSession();await saveSyncChoice();return cloudStatus()}
+ if(a==='delete-account'){if(cloudBusy)throw Error('Wait for the current sync to finish');await sbCall('/functions/v1/account','POST',{action:'delete'});await forgetKeys(cloudSession.user.id);await rememberSync(null,false);cloudEnabled=false;cloudSession=null;driveToken=null;cloudConnection=null;cloudLast=null;cloudError=null;await saveSession();await saveSyncChoice();return cloudStatus()}
  if(a==='profile'){const r=await rpc('folio_profile',{handle:String(d.handle).toLowerCase().replace(/^@/,'')});await saveMeta('handle',{user:cloudSession.user.id,handle:r.handle});return r}
  if(a==='handle-free')return {free:await rpc('folio_handle_free',{handle:d.handle})};
  /* The username of this account. Asked once, then remembered on this device. */
  if(a==='handle'){if(!cloudSession)return {};const known=await getMeta('handle');if(known?.user===cloudSession.user.id&&known.handle)return {handle:known.handle};const r=await rpc('folio_account_info',{});if(r.handle)await saveMeta('handle',{user:cloudSession.user.id,handle:r.handle});return {handle:r.handle||null,name:cloudSession.user.user_metadata?.full_name||cloudSession.user.user_metadata?.name||''}}
- if(a==='account-info'){let id=await getMeta('device_id');if(!id){id=crypto.randomUUID();await saveMeta('device_id',id)}await rpc('folio_device_ping',{device_id:id,device_label:'Folio Web · '+(navigator.platform||'browser').slice(0,65)});return rpc('folio_account_info',{})}
+ if(a==='account-info')return accountInfo();
  if(a==='drive-status')return edge('status').catch(e=>{if(e.status===404)return {connected:false,available:false};throw e});
  if(a==='drive-connect')return edge('connect',{direct:!!(await cloudConfig())?.google_client_id});
  if(a==='drive-complete')return edge('complete',{code:d.code,state:d.state});
@@ -163,16 +165,22 @@ async function browserConnected(d){
  if(a==='sync-place')return d.folder?setFolderPlace(d.folder,d.place):setPlace(d.path,d.place);
  if(a==='sync-fetch')return fetchDriveOnly();
  if(a==='drive-space')return driveSpace();
- if(a==='inbox')return rpc('folio_transfers',{});
- if(a==='send'){
-  const file=await sharedFile(d.path);if(file.blob.size>cloudLimit)throw Error('This file is larger than 25 MB. Share it with a Google Drive link instead.');const r=await rpc('folio_begin_transfer',{recipient_handle:String(d.recipient).toLowerCase().replace(/^@/,''),file_name:filename(file.path),file_size:file.blob.size,file_hash:await sha(file.blob)}).catch(e=>{throw /space is full/.test(e.message)?Error(e.message+', or share a Google Drive link instead.'):e});
-  try{await sbCall('/storage/v1/object/folio-transfers/'+r.object_path.split('/').map(encodeURIComponent).join('/'),'POST',file.blob,false,{'Content-Type':'application/octet-stream','x-upsert':'false'});return await rpc('folio_finish_transfer',{transfer_id:r.id})}
-  catch(e){try{await rpc('folio_cancel_transfer',{transfer_id:r.id})}catch{}throw e}
- }
- if(a==='receive'){const r=await rpc('folio_receive_transfer',{transfer_id:d.id}),b=await sbCall('/storage/v1/object/authenticated/folio-transfers/'+r.object_path.split('/').map(encodeURIComponent).join('/'),'GET',null,true);if(b.size!==r.file_size||await sha(b)!==r.file_hash)throw Error('File integrity verification failed');const saved=await materializeCloud('Received/'+filename(pathCheck(r.file_name)),b,r.file_hash);await rpc('folio_mark_received',{transfer_id:r.id});return {path:saved}}
+ if(a==='inbox')return sharedList();
+ if(a==='send')return sealedSend(d);
+ if(a==='receive')return sealedReceive(d);
+ if(a==='link')return sealedLink(d);
+ if(a==='links')return sealedLinks();
+ if(a==='link-cancel')return cancelLink(d.id);
+ if(a==='devices-ready')return devicesReady();
+ if(a==='person'){await ownKeys();const who=await assess(await personOf(d.handle));return {...question(who),checked:who.checked}}
+ if(a==='person-code')return personCode(d.handle);
+ if(a==='person-checked')return personChecked(d);
+ if(a==='person-unchecked')return personUnchecked(d.handle);
+ if(a==='device-code')return deviceCode(d.id);
+ if(a==='device-confirmed')return deviceConfirmed(d);
+ if(a==='device-remove')return deviceRemoved(d.id);
  if(a==='decline')return rpc('folio_decline_transfer',{transfer_id:d.id});
  if(a==='cancel'){const r=await rpc('folio_cancel_transfer',{transfer_id:d.id});try{await sbCall('/storage/v1/object/folio-transfers/'+r.object_path.split('/').map(encodeURIComponent).join('/'),'DELETE')}catch{return {cancelled:true,cleanup_pending:true}}return {cancelled:true}}
- if(a==='quick'){if(!d.consent)throw Error('Explicit consent required');const file=await sharedFile(d.path);if(file.blob.size>cloudLimit||![1,24,48].includes(d.hours))throw Error('Invalid size or expiry');const form=new FormData();form.append('expiryHours',String(d.hours));form.append('files',file.blob,filename(file.path));const r=await providerFetch('https://tempfile.org/api/upload/local',{method:'POST',body:form});if(!r.success||!r.files?.length)throw Error('Upload not confirmed');const url=new URL(r.files[0].url,'https://tempfile.org/');if(url.origin!=='https://tempfile.org')throw Error('Unexpected provider link');return {url:url.href,hours:d.hours}}
  throw Error('Unknown connected action')
 }
 /* Google returns here after approval. Remove the one-use code from the address bar at once. */
@@ -189,5 +197,5 @@ document.addEventListener('DOMContentLoaded',async()=>{
  if(signinReturn.has('code')||signinReturn.has('error')){try{if(!signinReturn.has('code'))throw Error(signinReturn.get('error')==='access_denied'?'Google sign-in was cancelled.':'Google sign-in did not work. Try again.');await browserConnected({action:'google-finish',code:signinReturn.get('code')});toast('Signed in',true)}catch(e){toast(e.message)}show('account')}
  if(googleReturn){try{if(!googleReturn.has('id_token'))throw Error(googleReturn.get('error')==='access_denied'?'Google sign-in was cancelled.':'Google sign-in did not work. Try again.');await browserConnected({action:'google-finish',token:googleReturn.get('id_token'),state:googleReturn.get('state')});toast('Signed in',true)}catch(e){toast(e.message)}show('account')}
  if(driveReturn){try{if(!driveReturn.has('code'))throw Error('Google Drive was not connected.');await browserConnected({action:'drive-complete',code:driveReturn.get('code'),state:driveReturn.get('state')});toast('Google Drive connected',true)}catch(e){toast(cloudSession?e.message:'Sign in to Folio in this browser, then connect Google Drive again.')}show('account')}
- autoSync();await afterSignIn(!!googleReturn||signinReturn.has('code'),!!driveReturn);sendWaitingReports()
+ linkSheet();autoSync();await afterSignIn(!!googleReturn||signinReturn.has('code'),!!driveReturn);sendWaitingReports()
 });

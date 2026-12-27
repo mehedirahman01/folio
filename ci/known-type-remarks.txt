@@ -1,4 +1,7 @@
 pwa/office.js TS2307 Cannot find module '/assets/jszip.min-BJikmfrD.js' or its corresponding type declarations.
+pwa/seal.js TS2307 Cannot find module '/workspace/age.js' or its corresponding type declarations.
+pwa/seal.js TS2307 Cannot find module '/workspace/qr.js' or its corresponding type declarations.
+pwa/seal.js TS2307 Cannot find module '/workspace/qr.js' or its corresponding type declarations.
 pwa/sheet.js TS2769 No overload matches this call.
 pwa/sheet.js TS2769 No overload matches this call.
 pwa/startup.js TS2307 Cannot find module '/assets/jszip.min-BJikmfrD.js' or its corresponding type declarations.

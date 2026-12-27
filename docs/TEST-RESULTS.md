@@ -2,6 +2,22 @@
 
 Newest version first.
 
+## Added in v1.16, encrypted sharing
+
+All of it on Linux against a stand-in for the server, except the database rules, which ran in a real PostgreSQL 16.
+
+| Test | What was tried | Result |
+|---|---|---|
+| `launch_test.py sealed`, Chromium | Wrong recipient, changed, cut and exchanged packages, foreign, missing and copied signatures, added and exchanged keys, several devices, confirming and removing them, usernames with a new owner, interrupted upload, 25 MB and one byte more, harmful file names, keys after a reload | Pass |
+| The same test | A search of everything sent to the server, its records, storage and addresses for names, contents, fingerprints and secret keys | None found |
+| `launch_test.py links`, Chromium at 360 px | Links with and without password, wrong and shortened keys, used up, revoked and changed ones, the key in the address bar, storage, caches and reports, comparing codes by photo and by number, every warning | Pass |
+| `webkit_sealed_test.py`, Safari's engine (WebKitGTK) | Keys, sending, receiving, a cut file, codes, links with a password, keys after opening Folio again | Pass |
+| `tests/db/run.sh` | Old transfers refused, device keys cannot be swapped, limits, expiry, revoking, visitors and other accounts | Pass |
+| `link_test.mjs` | Server functions for links, cleanup and deleting an account | Pass |
+
+25 MB there and back took about 8 seconds in the test, nearly all of it for handing the file through the stand-in.
+Not tried: a real iPhone or Android phone, the real server, two real people comparing codes, Firefox. No independent expert has checked it.
+
 ## Added in v1.15
 
 - Phone screens of the Office editor, `tests/office_editor_test.py`, Chromium on Linux with a phone's size and touch: twelve sections open or create Word,

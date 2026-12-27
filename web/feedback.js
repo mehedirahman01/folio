@@ -1,5 +1,5 @@
 /* Report a problem or suggest something. Works without an account; without internet the report waits on the device. */
-const FOLIO_VERSION='1.15',REPORT_DRAFT='folio-report';
+const FOLIO_VERSION='1.16',REPORT_DRAFT='folio-report';
 const recentFaults=[];
 for(const kind of ['error','unhandledrejection'])window.addEventListener(kind,e=>{const m=String(e.message||e.reason?.message||e.reason||'').slice(0,200);if(m){recentFaults.push(new Date().toISOString().slice(11,19)+' '+m);if(recentFaults.length>3)recentFaults.shift()}});
 /* What is sent along. No file, no file name, no account data. */

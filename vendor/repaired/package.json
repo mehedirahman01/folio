@@ -1,13 +1,15 @@
 {
   "private": true,
-  "description": "Newer versions of libraries inside BentoPDF, see tools/repaired.py",
+  "description": "Newer versions of libraries inside BentoPDF, and the two that Folio uses for encrypted sharing, see tools/repaired.py",
   "dependencies": {
+    "age-encryption": "0.4.0",
     "dompurify": "3.5.2",
     "es-toolkit": "1.53.2",
     "fast-xml-parser": "5.12.1",
     "i18next": "26.7.2",
     "node-forge": "1.4.5",
     "papaparse": "5.7.1",
+    "qr": "0.7.2",
     "requirejs": "2.3.8",
     "underscore": "1.13.8"
   },

@@ -35,6 +35,7 @@ Then check, on each device:
 7. Cleanup of expired files: `supabase functions deploy cleanup --no-verify-jwt`, then run
    `supabase/setup/cleanup_schedule.sql` with your project reference filled in. It runs every hour.
    Without this, transfer space fills up and sending stops.
+   `supabase functions deploy link --no-verify-jwt` lets people open encrypted links without an account.
 
 8. Reports and wishes that people send land in the table `folio_feedback`. Read them in the Supabase table editor;
    Folio itself cannot show them to anyone.

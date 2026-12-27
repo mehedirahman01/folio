@@ -19,6 +19,8 @@ their own licenses. License texts that come with a component stay with it in the
 | [i18next](https://www.i18next.com) 26.7.2, in place of the version in BentoPDF | `vendor/repaired/i18next-26.7.2` | MIT, `LICENSE` there |
 | [RequireJS](https://github.com/requirejs/requirejs) 2.3.8, in place of the version in the ONLYOFFICE editors | `vendor/repaired/requirejs-2.3.8` | MIT, stated in the file |
 | [Underscore.js](https://github.com/jashkenas/underscore) 1.13.8, in place of the version in the ONLYOFFICE editors | `vendor/repaired/underscore-1.13.8` | MIT, `LICENSE` there |
+| [age-encryption](https://github.com/FiloSottile/typage) 0.4.0 with the [noble](https://paulmillr.com/noble/) libraries (curves, ciphers, hashes, post-quantum) and scure-base, for encrypted sharing | `vendor/repaired/age-encryption-0.4.0` | BSD-3-Clause; MIT, `LICENSE` there |
+| [qr](https://github.com/paulmillr/qr) 0.7.2, makes and reads QR codes | `vendor/repaired/qr-0.7.2` | MIT or Apache-2.0, `LICENSE` there |
 | Photo matting code | `web/photo` | MIT, `photo-licenses.txt` there |
 | Portrait used by a test, NASA | `tests/data` | Public domain |
 

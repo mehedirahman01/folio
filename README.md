@@ -18,13 +18,16 @@ device, works offline after the first visit, and can be installed on a phone or 
 - **Files:** folders, search, favorites and a trash.
 - **Sync with your own Google Drive (optional):** edits, new names, moves and deletions reach all your devices. Each file or
   folder can be synced, kept only on this device, or kept only in Drive.
-- **Sharing (optional):** a link from your own Drive, a temporary link, or a direct transfer to another Folio user.
+- **Sharing (optional):** end-to-end encrypted to another Folio user, an encrypted link that expires, or an ordinary link from your own Drive.
 
 ## Privacy
 
 Documents are processed and stored in your own browser, and no account is needed. There are no ads and no analytics.
-A file leaves your device only when you turn on Drive sync or share it. Transfers between users are protected by encrypted
-connections and access rules, but they are **not end-to-end encrypted**: whoever runs the site could technically open them.
+A file leaves your device only when you turn on Drive sync or share it. Transfers between users and Folio's own
+links are encrypted on the sender's device in the [age](https://age-encryption.org) format and opened on the recipient's, so the
+server cannot read them. It does see who sends to whom, when, and roughly how much. **Google Drive links and Drive sync are not
+end-to-end encrypted:** Google can open those files. As with every web app, whoever can change the site's code could read files
+before they are encrypted, and the server could present a wrong key before two people have compared codes.
 Folio has had no independent security audit.
 
 ## Install it

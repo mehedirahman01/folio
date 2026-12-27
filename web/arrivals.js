@@ -17,7 +17,7 @@ const arrivals=(()=>{
  /* Another message is read to its end first. */
  function say(fresh){
   if(!toastBox.hidden)return setTimeout(()=>say(fresh),1000);if(current==='share'&&screen.hidden)return;const [t]=fresh;
-  toast(fresh.length===1?'@'+(t.peer||'someone')+' sent you '+t.file_name:fresh.length+' new files were sent to you',true,()=>{document.querySelectorAll('dialog[open]').forEach(d=>{if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()});show('share')},'Open')
+  toast(fresh.length===1?'@'+(t.peer||'someone')+' sent you '+(t.sealed?'a file':t.file_name):fresh.length+' new files were sent to you',true,()=>{document.querySelectorAll('dialog[open]').forEach(d=>{if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close()});show('share')},'Open')
  }
  async function look(){
   if(looking||document.hidden||!navigator.onLine||Date.now()-lookedAt<GAP-1000)return;looking=true;

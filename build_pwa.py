@@ -140,6 +140,8 @@ def own_file(name):
 cut('xml-to-pdf-C*.js','var h=RegExp(`^[:A-Za-z_','q=`@_`,J=`#text`;','import{XMLParser as ht}from"./'+own_file('fast-xml-parser')+'";var ')
 patch_asset('xml-to-pdf-C*.js',('processEntities:!0,','processEntities:!0,htmlEntities:!0,')) # &#252; is an ü, also in XML.
 cut('i18n-B*.js','var e=e=>typeof e==`string`,t=()=>','R.createInstance,R.dir,R.init','import R from"./'+own_file('i18next')+'";')
+# Encrypted sharing: loaded by pwa/seal.js when needed.
+for name,file in (('age-encryption','age.js'),('qr','qr.js')):(out/'workspace'/file).write_text(library(name,name+'.mjs'),encoding='utf-8')
 # A certificate counted as an authority because of an outdated field that the repaired library no longer trusts either (CVE-2026-119190).
 patch_asset('validate-signature-pdf-B*.js',('.getExtension(`basicConstraints`)?.cA===!0','.getExtension({id:`2.5.29.19`})?.cA===!0'))
 # The reader for photos of an iPhone was from 2020. Now libheif 1.23.7 does it, in a worker of Folio's own; same call, same answer.
@@ -196,7 +198,7 @@ def security_headers():
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(self), microphone=(), geolocation=()
-'''+policy(' '.join(sorted(inline)),server+' https://www.googleapis.com https://tempfile.org')+'''/office-editor/*
+'''+policy(' '.join(sorted(inline)),server+' https://www.googleapis.com')+'''/office-editor/*
   ! Content-Security-Policy
 '''+policy("'unsafe-inline'",'')+'''/sw.js
   Cache-Control: no-cache

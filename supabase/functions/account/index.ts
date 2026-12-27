@@ -11,8 +11,8 @@ Deno.serve(async req=>{
   const bearer=req.headers.get("Authorization")||"";if(!bearer.startsWith("Bearer "))return json({message:"Sign in"},401);
   const {data:{user},error}=await sb.auth.getUser(bearer.slice(7));if(error||!user)return json({message:"Sign in"},401);
   if((await req.json()).action!=="delete")return json({message:"Unknown action"},400);
-  for(const side of ["sender","recipient"]){
-   const {data,error:e}=await sb.from("folio_transfers").select("object_path").eq(side,user.id);if(e)throw e;
+  for(const [table,side] of [["folio_transfers","sender"],["folio_transfers","recipient"],["folio_links","owner"]]){
+   const {data,error:e}=await sb.from(table).select("object_path").eq(side,user.id);if(e)throw e;
    const paths=(data||[]).map(r=>r.object_path);
    for(let i=0;i<paths.length;i+=100){const {error:r}=await sb.storage.from("folio-transfers").remove(paths.slice(i,i+100));if(r)throw r}
   }

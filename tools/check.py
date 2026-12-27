@@ -69,7 +69,7 @@ def types(accept=False):
     new = found - collections.Counter(KNOWN.read_text().splitlines())
     if new: raise Failed('New remarks. If they are wrong, run tools/check.py --accept-types and say why in the commit.\n' + '\n'.join(f'line {where[r]}: {r}' for r in new))
     return f'{found.total()} known remarks, nothing new'
-def drive(): call('node', 'tests/drive_test.mjs'); return 'passed'
+def drive(): call('node', 'tests/drive_test.mjs'); call('node', 'tests/link_test.mjs'); return 'passed'
 def database(): call('bash', 'tests/db/run.sh'); return 'passed'
 def holes():
     """Known security holes in the software Folio is made of and tested with."""

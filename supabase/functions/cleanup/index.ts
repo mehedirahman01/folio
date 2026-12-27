@@ -13,12 +13,15 @@ Deno.serve(async req=>{
   const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({grant_type:"authorization_code",code:"check",redirect_uri:Deno.env.get("SUPABASE_URL")+"/functions/v1/drive",client_id:id,client_secret:secret})});
   return Response.json({google:(await r.json()).error,trimmed:id===id.trim()&&secret===secret.trim(),client:id.slice(0,14)}); // "invalid_grant" is right: only the made-up code was refused.
  }
- const {data,error}=await sb.from("folio_transfers").select("object_path").lt("expires_at",new Date().toISOString()).order("expires_at").limit(100);
- if(error)return new Response("Cleanup query failed",{status:500});
  // The file goes first and its record second, so that a failed run is repeated an hour later.
- const paths=(data||[]).map(r=>r.object_path);
- if(paths.length){const {error:e}=await sb.storage.from("folio-transfers").remove(paths);if(e)return new Response("Cleanup failed",{status:500});
- const {error:update}=await sb.from("folio_transfers").delete().in("object_path",paths);if(update)return new Response("Cleanup metadata failed",{status:500})}
+ let processed=0;
+ for(const table of ["folio_transfers","folio_links"]){
+  const {data,error}=await sb.from(table).select("object_path").lt("expires_at",new Date().toISOString()).order("expires_at").limit(100);
+  if(error)return new Response("Cleanup query failed",{status:500});
+  const paths=(data||[]).map(r=>r.object_path);if(!paths.length)continue;
+  const {error:e}=await sb.storage.from("folio-transfers").remove(paths);if(e)return new Response("Cleanup failed",{status:500});
+  const {error:update}=await sb.from(table).delete().in("object_path",paths);if(update)return new Response("Cleanup metadata failed",{status:500});processed+=paths.length;
+ }
  await sb.from("folio_oauth_states").delete().lt("expires_at",new Date().toISOString());
- return new Response(JSON.stringify({processed:paths.length}),{headers:{"Content-Type":"application/json"}});
+ return new Response(JSON.stringify({processed}),{headers:{"Content-Type":"application/json"}});
 });

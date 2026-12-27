@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16
+
+- Files you send to another Folio user are now end-to-end encrypted: on your device, separately for each of the other person's devices. Folio's server stores a package that it cannot open. It no longer sees the file's name, type or contents, only who sends to whom, when, and roughly how much.
+- Compare codes: by QR code or number, you and another person can make sure that nobody has slipped in between. After that, a device that nobody confirmed stops sending to them.
+- Folio says so when a person uses a new device, and when a new device joins your own account. Under Account you can confirm your devices or remove one.
+- Temporary links are encrypted and stay with Folio instead of TempFile.org. The key is part of the link. You choose how long a link works and how often it can be opened, can add a password, and can revoke it. Making one needs an account, opening one does not.
+- If encryption is not possible, nothing is sent. Google Drive links are now labelled: Google can open those files.
+- Folio has to be updated on both sides. Files sent with an older version have to be sent again.
+
 ## 1.15
 
 - Word, Excel and PowerPoint have their own screens on phones, made for a thumb. The computer version stays as it was.
