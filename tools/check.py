@@ -4,7 +4,7 @@
   tools/check.py secrets code    only these
   tools/check.py --accept-types  remember the present remarks of the type check as known
 Needs: the packages in requirements-dev.txt, `npm ci --prefix ci`, Node.js 22 or newer, and PostgreSQL for "database"."""
-import collections, fnmatch, hashlib, io, json, os, re, subprocess, sys, tarfile, tempfile, time, tomllib
+import ast, collections, fnmatch, hashlib, io, json, os, re, subprocess, sys, tarfile, tempfile, time, tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from download import download
@@ -18,6 +18,7 @@ PROGRAMS = {
 FORBIDDEN = ['.env', '.env.*', 'cloud-config.json', '*.keystore', '*.jks', '*.p12', '*.pfx', '*.pem', 'password.txt', 'client_secret*.json', 'id_rsa*', 'id_ed25519*', '.netrc', '.npmrc', 'service-account*.json']
 # What the type check says about ordinary JavaScript objects, which grow new properties all the time.
 GUESSES = {'TS2322', 'TS2339', 'TS2353', 'TS2739', 'TS2741'}
+PACKAGES = {'PIL': 'pillow', 'docx': 'python-docx', 'pptx': 'python-pptx'}  # where the package has another name than its import
 SERIOUS = 7.0  # CVSS: 7 and more is high or critical
 
 class Failed(Exception): pass
@@ -49,7 +50,16 @@ def secrets():
     call(program('gitleaks'), 'git', *options, '.'); return f"{call('git', 'rev-list', '--count', 'HEAD')} commits searched"
 def code():
     call('ci/node_modules/.bin/eslint', '--config', 'ci/eslint.config.mjs', 'web/*.js', 'pwa/*.js', 'web/photo/*.js')
-    call(sys.executable, '-m', 'ruff', 'check', '--config', 'ci/ruff.toml', '--no-cache', '--output-format', 'concise', '.'); return 'no mistakes'
+    call(sys.executable, '-m', 'ruff', 'check', '--config', 'ci/ruff.toml', '--no-cache', '--output-format', 'concise', '.')
+    # A test that needs an unlisted package passes on a computer that happens to have it and fails in the public repository.
+    listed = {re.split('[=<>~ ]', l)[0].lower() for l in (ROOT / 'requirements-dev.txt').read_text().splitlines() if l and l[0] != '#'}; bad = set()
+    for file in (ROOT / 'tests').glob('*.py'):
+        for n in ast.walk(ast.parse(file.read_text())):
+            for name in [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] if isinstance(n, ast.ImportFrom) and not n.level else []:
+                top = name.split('.')[0]
+                if top not in sys.stdlib_module_names and not (ROOT / 'tests' / f'{top}.py').is_file() and PACKAGES.get(top, top) not in listed: bad.add(f'tests/{file.name}: {top} is not in requirements-dev.txt')
+    if bad: raise Failed('\n'.join(sorted(bad)))
+    return 'no mistakes'
 def types(accept=False):
     text = call('ci/node_modules/.bin/tsc', '-p', 'ci/tsconfig.json', '--pretty', 'false', fine=(0, 1, 2)); found = collections.Counter(); where = {}
     for file, line, kind, says in re.findall(r'^((?:web|pwa)/[^(\n]+)\((\d+),\d+\): error (TS\d+): (.*)$', text, re.M):
