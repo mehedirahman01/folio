@@ -31,7 +31,8 @@ Build [ranuts/document](https://github.com/ranuts/document) with its own instruc
 The script removes the original site's visitor statistics and external addresses, and leaves out parts Folio does not use. It stops
 if the upstream files have changed in a way it does not know. It lists its changes in `office-editor/FOLIO-CHANGES.txt`.
 
-After a change to the Office editor or the apps, publish the site first, then write their new checksums to `tools/parts.sha256`.
+After a change to the Office editor or the apps, add a second line with the new checksum and size of each changed file to
+`tools/parts.sha256`. Both the old and the new file count until the change is published; then the old line can go.
 `libs/sheetjs/xlsx.full.min.js` is missing there on purpose: `build_pwa.py` makes it from BentoPDF's newer copy.
 
 ## Windows and Android apps

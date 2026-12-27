@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- Fix: in Edit PDF, changing from "Mark up" to "Change text" warned about lost changes although nothing had been changed. Now nothing is asked, and changes you did make are taken along, in both directions.
+
 ## 1.14
 
 - Security: newer versions of the PDF engine behind PDF to Word, Markdown, Deskew and other advanced tools (MuPDF 1.28.2), of the reader for iPhone photos (libheif 1.23.7), and of two parts of the Office editor.

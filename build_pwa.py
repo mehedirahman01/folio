@@ -242,11 +242,18 @@ if a.office_editor:
  f,=(out/'assets').glob('xlsx-D*.js');text=f.read_text(encoding='utf-8');start,end='var i={};i.version=`0.20.3`;',',tx={parse_xlscfb:';head,rest=text.partition(start)[::2];body,tail=rest.partition(end)[::2]
  if not rest or not tail or '\n' in head or head.count('import')!=2:raise SystemExit(f'{f.name}: not the expected SheetJS, check the engine version')
  (out/'office-editor/libs/sheetjs/xlsx.full.min.js').write_text('/*! SheetJS 0.20.3 (C) 2013-present SheetJS -- http://sheetjs.com, Apache-2.0 */\nvar XLSX=(()=>{var e=()=>{},r=e,t,n;'+start+body+end+tail.partition('};export{')[0]+'};tx.version=i.version;return tx})();\n',encoding='utf-8')
- # RequireJS 2.3.6 and Underscore 1.13.6 have published holes (CVE-2024-38999, CVE-2026-27601).
+ # RequireJS 2.3.6 and Underscore 1.13.6 have published holes (CVE-2024-38999, CVE-2026-27601). An editor taken from the published site has the new ones already.
  for name,old,place in [('requirejs','RequireJS 2.3.6','requirejs/require.js'),('underscore','Underscore.js 1.13.6','underscore/underscore-min.js')]:
   f=out/'office-editor/web-apps/vendor'/place
-  if old not in f.read_text(encoding='utf-8'):raise SystemExit(f'{f.name}: not the expected version, check the Office editor')
-  f.write_text(library(name,{'requirejs':'require.js','underscore':'underscore-umd-min.js'}[name]),encoding='utf-8')
+  new=library(name,{'requirejs':'require.js','underscore':'underscore-umd-min.js'}[name]);was=f.read_text(encoding='utf-8')
+  if old not in was and was!=new:raise SystemExit(f'{f.name}: not the expected version, check the Office editor')
+  f.write_text(new,encoding='utf-8')
+ # Previews and tests get the editor from the published site, so they have to know every file as this build leaves it.
+ known={}
+ for line in (ROOT/'tools/parts.sha256').read_text().splitlines():
+  sha,_,name=line.split('  ',2);known.setdefault(name,set()).add(sha)
+ for name,right in known.items():
+  if name.startswith('office-editor/') and hashlib.sha256((out/name).read_bytes()).hexdigest() not in right:raise SystemExit(f'{name}: add a line with its new checksum and size to tools/parts.sha256, or no preview can be built after publishing')
  add_pack('editor',files_under('office-editor'))
 if a.photo_engine:
  shutil.copytree(a.photo_engine,out/'photo-engine');add_pack('photo',files_under('photo-engine'))

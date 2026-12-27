@@ -2,6 +2,11 @@
 
 Newest version first.
 
+## Added in v1.14.1
+
+- Edit PDF, Chromium on Linux: changing the mode without a change asks nothing; typed text and a drawn box are both in the file after changing the mode twice.
+- Not tried: Safari and a real iPhone.
+
 ## Added in v1.14
 
 - All 66 tests of `tools/run_tests.py full` passed on Linux (Chromium and WebKitGTK) with the new engines, one build, no repeats.

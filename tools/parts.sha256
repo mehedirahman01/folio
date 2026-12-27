@@ -1256,8 +1256,10 @@ a70cf8b2335c8f6f4bbd4e6110b0b44220ad35bf6e46b4a7158aabb04fbd943a  76821  office-
 4752051d3d0c5a46e0bbabd7813e1113b4d24f844e2c36512ada5165e67f29ef  2595  office-editor/web-apps/vendor/jquery/jquery.browser.min.js
 f62a06ea18cb959bf20c050ad5d847c8d52eb5e1d7ce7fef76acf6af90dbae23  87590  office-editor/web-apps/vendor/jquery/jquery.min.js
 610f2ac718d69da72f114061a512ad3353f6413468fff7a827f5e902535134f1  18021  office-editor/web-apps/vendor/requirejs/require.js
+c1fc6b1d53af7522f78d664922abb32acac64ed0ecccb8f907f1e6fc7262563a  86533  office-editor/web-apps/vendor/requirejs/require.js
 93708097d4f4097bc5884b4bf8f55722e98ecdb4ce8bde297bcdc223d6941464  44004  office-editor/web-apps/vendor/socketio/socket.io.min.js
 25f436e933246f279adc4967725a4d915e0fc7a6419d3b956a945bb5782dc6e5  19526  office-editor/web-apps/vendor/underscore/underscore-min.js
+89e99999dfa83ee9fb88e58beb7820961dbfcf391cee2f361ffd4a3489309c69  19668  office-editor/web-apps/vendor/underscore/underscore-min.js
 ad8b04fd8e59beabc616851cd6a820784884c68bb1ea75993e694b21344bd136  118852  office-editor/web-apps/vendor/xregexp/xregexp-all-min.js
 1eeccc47aa0383e630ed297235d22e44442dcf2779ffd39901cdeb4a8d00412b  25359  apps/Folio.apk
 e385d9028c1de8e538b1aa35293357f9b852496fc350325dc41304fe0d0af9d3  1827328  apps/Folio.exe

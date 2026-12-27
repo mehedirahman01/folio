@@ -5,7 +5,8 @@ Usage: tools/fetch_parts.py [PARTS]   (default: parts/)
   photo-engine   public downloads, see photo_engine.py
   office-editor  the finished build, from the published site (building it takes long, see docs/BUILD.md)
   apps           Folio.exe and the signed Folio.apk, from the published site
-Files from the site are checked against tools/parts.sha256. FOLIO_PARTS_SITE names another site that has them."""
+Files from the site are checked against tools/parts.sha256. A file listed twice may be either: as it was, and as a repair in
+build_pwa.py leaves it. So this works before and after the repair is published. FOLIO_PARTS_SITE names another site that has them."""
 import hashlib, os, shutil, subprocess, sys, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -20,17 +21,19 @@ def get(path): return download(SITE + '/' + urllib.parse.quote(path))
 def from_site(part, out):
     """All or nothing: the folder gets its name only when every file is there and right."""
     listed = [line.split('  ', 2) for line in (TOOLS / 'parts.sha256').read_text().splitlines() if line]
-    wanted = [(sha, int(size), name.split('/', 1)[1]) for sha, size, name in listed if name.startswith(part + '/')]
+    wanted = {}
+    for sha, size, name in listed:
+        if name.startswith(part + '/'): wanted.setdefault(name.split('/', 1)[1], {})[sha] = int(size)
     unfinished = out.with_name(out.name + '.part')
     def one(entry):
-        sha, size, name = entry; target = unfinished / name
-        if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == sha: return
+        name, right = entry; size = max(right.values()); target = unfinished / name
+        if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() in right: return
         address = WHERE[part] + '/' + name
         data = get(address) if size <= WHOLE else b''.join(get(f'{address}.part{i:03d}') for i in range(-(-size // CHUNK)))
         found = hashlib.sha256(data).hexdigest()
-        if found != sha: raise SystemExit(f'{address}: checksum {found} is not the expected one')
+        if found not in right: raise SystemExit(f'{address}: checksum {found} is not the expected one')
         target.parent.mkdir(parents=True, exist_ok=True); target.write_bytes(data)
-    with ThreadPoolExecutor(16) as pool: list(pool.map(one, wanted))
+    with ThreadPoolExecutor(16) as pool: list(pool.map(one, wanted.items()))
     unfinished.rename(out)
 
 def recipe(script): return hashlib.sha256((TOOLS / script).read_bytes()).hexdigest()

@@ -1,4 +1,4 @@
-"""Release checks for the built site. Usage: launch_test.py [pages] [tools] [cloud] [advanced] [preview] [editing_desktop] [editing_phone] [look] [scan] [options] [phone] [excel] [everyday] [results] [unfinished] [convert] [choose]  (default: all)
+"""Release checks for the built site. Usage: launch_test.py [pages] [tools] [cloud] [advanced] [preview] [editing_desktop] [editing_phone] [look] [scan] [options] [phone] [excel] [everyday] [results] [unfinished] [convert] [choose] [modes]  (default: all)
 Set FOLIO_URL to `wrangler pages dev` output: the bundled Python server does not reproduce host redirects."""
 import urllib.request
 import base64, hashlib, io, json, os, re, sys, time
@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 BASE = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788')
 SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
-PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'results', 'unfinished', 'convert', 'choose']
+PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'results', 'unfinished', 'convert', 'choose', 'modes']
 def ok(what): print('ok ', what, flush=True)
 def b64(image, fmt='PNG', **kw):
     out = io.BytesIO(); image.save(out, fmt, **kw); return base64.b64encode(out.getvalue()).decode()
@@ -542,6 +542,19 @@ def convert(browser):
     said = page.evaluate("async()=>{const f=new File([(await localFile('p and 4 more.pdf')).blob],'all.pdf');const [r]=await executeNative('from-pdf',[f],{kind:'text',pages:'3'},()=>{});return r.blob.text()}"); assert 'Müller 0' in said, said
     kinds.locator('[value=excel]').check(); page.locator('.native-run').click(); page.wait_for_function("frame.contentWindow.location.pathname.startsWith('/pdf-to-excel')"); ok('one PDF becomes Word, pictures, text and Markdown, and Excel opens its page')
     assert not page.errors, page.errors; ctx.close()
+def modes(browser):
+    """Edit PDF: changing between Mark up and Change text asks nothing and takes the changes along, also text that is still being typed."""
+    ctx = browser.new_context(viewport={'width': 1280, 'height': 800}); page = open_app(ctx); asked = []; page.on('dialog', lambda d: (asked.append(d.message), d.accept())); frame = page.frame_locator('#tool-frame')
+    page.evaluate("async()=>{const {PDFDocument}=await pdfLib(),x=await PDFDocument.create();x.addPage([400,500]).drawText('Hello Folio text',{x:50,y:400,size:20});window.outs=0;addEventListener('message',e=>{if(e.data?.kind==='folio-output')outs++});openTool('edit-pdf','Edit PDF',[new File([await x.save()],'t.pdf',{type:'application/pdf'})])}")
+    ready = {'Mark up': '#download-edited-pdf:visible', 'Change text': '#save:not([disabled])'}; frame.locator(ready['Mark up']).wait_for(); page.wait_for_timeout(1500)
+    def to(name): page.locator('#edit-modes').get_by_role('button', name=name).click(); page.wait_for_function("n=>!editCarry&&editModes.find(m=>m[1]===n)[0]===active", arg=name); frame.locator(ready[name]).wait_for(); page.wait_for_timeout(2000)
+    to('Change text'); assert page.evaluate('outs') == 0 and not asked, asked; ok('nothing changed: the mode changes without a question')
+    page.mouse.click(460, 372); page.wait_for_timeout(400); page.mouse.dblclick(460, 372); page.wait_for_timeout(500); page.keyboard.press('End'); page.keyboard.type(' NEU')
+    to('Mark up'); assert page.evaluate('outs') == 1 and not asked, asked
+    page.evaluate("""async()=>{const r=await frame.contentDocument.querySelector('embedpdf-container').registry;r.getPlugin('annotation').provides().createAnnotation(0,{type:5,id:crypto.randomUUID(),rect:{origin:{x:50,y:200},size:{width:100,height:60}},pageIndex:0,color:'#ff0000',strokeColor:'#ff0000',strokeWidth:3,opacity:1,flags:['print'],strokeStyle:0})}"""); page.wait_for_timeout(800)
+    to('Change text'); assert page.evaluate('outs') == 2 and not asked and page.evaluate('outputs.length') == 0, asked
+    import base64, io; from pypdf import PdfReader
+    p = PdfReader(io.BytesIO(base64.b64decode(page.evaluate("async()=>btoa(String.fromCharCode(...new Uint8Array(await editFile.arrayBuffer())))")))).pages[0]; assert 'NEU' in p.extract_text() and len(p.annotations) == 1, p.extract_text(); ok('changed text and a drawn box survive changing the mode'); assert not page.errors, page.errors; ctx.close()
 def choose(browser):
     """Every place that needs a file asks in the same way: from this device, or one from Folio."""
     ctx = browser.new_context(viewport={'width': 360, 'height': 780}, is_mobile=True, has_touch=True); page = open_app(ctx); own = page.get_by_role('heading', name='From your files')
