@@ -24,7 +24,7 @@ function sharpViewport(page,scale,canvas){
  canvas.width=Math.max(1,Math.ceil(big.width));canvas.height=Math.max(1,Math.ceil(big.height));canvas.style.width=Math.ceil(v.width)+'px';return big
 }
 /* f is a library entry, or an unsaved file that carries its own blob (tool inputs and results). */
-async function fileBlob(f){if(f.blob)return f.blob;const r=await fetch(fileURL(f));if(!r.ok)throw Error('Document unavailable');return r.blob()}
+async function fileBlob(f){if(f.blob)return f.blob;const r=await fetch(fileURL(f));if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Document unavailable');return r.blob()}
 /* One Share button for every document. A finished file that is not saved yet can be shared too. */
 let sharePreset=null;
 function shareDocument(blob,name,path='',taken){
@@ -100,7 +100,7 @@ $('#preview-thumbs').replaceChildren();$('#preview-controls').hidden=true;const 
  for(const id of relevant(f)){const t=tools.find(t=>t[0]===id);if(t){const b=button(t[1],()=>runSuggested(id,f),'secondary');b.prepend(icon(t[3]));actions.append(b)}}
  if(IMAGE_TYPES.has(ext))actions.append(button('Edit photo',()=>{closePreview();openPhotoEditor(f)},'primary'),button('Official photo',()=>{closePreview();openOfficialPhoto(f)},'secondary'));
  if(OFFICE_TYPES.has(ext)){actions.append(button('Edit',()=>{closePreview();openOfficeEditor(f)},'primary'));const optional=el('div','optional-office-actions');actions.append(optional);attachOfficeActions(f,gen,optional)}
- actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),button('Move to trash',()=>{if(confirm('Move “'+f.name+'” to Folio trash? It can be restored.'))manageFile(f,'trash')},'secondary danger'));
+ actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),...(f.versions?[button('Earlier versions',()=>{closePreview();versionSheet(f)})]:[]),button('Move to trash',()=>{if(confirm('Move “'+f.name+'” to Folio trash? It can be restored.'))manageFile(f,'trash')},'secondary danger'));
  }
  d.showModal();
  try{

@@ -29,8 +29,14 @@ function fileSheet(f){
  const act=run=>fromSheet(()=>{closePreview();run(f)}),head=el('div','sheet-file'),text=el('span');text.append(nameLine(f.name),el('small','muted',size(f.size)+' · '+fileDay(f)));head.append(paper(f),text);
  const work=el('div','line-list'),keep=el('div','line-list');for(const t of fitting(f))work.append(lineRow(t.ico,t.name,t.note,act(t.run)));
  keep.append(lineRow('share','Share','Apps, Drive link or another Folio user',act(shareFile)),lineRow('download','Download','',act(downloadFile)),lineRow('star',favs.has(f.path)?'Remove from favorites':'Add to favorites','',act(toggleFavourite)),
-  lineRow('pen','Rename','',act(f=>managePrompt(f,'rename'))),lineRow('folder','Move to folder','',act(f=>managePrompt(f,'move'))),lineRow('layers','Duplicate','',act(f=>manageFile(f,'duplicate'))),...(state.sync?[lineRow(PLACES[f.place||'synced'][0],'Where to keep it',PLACES[f.place||'synced'][1],act(placeSheet))]:[]),lineRow('trash','Delete',state.sync&&f.place!=='device'?'Goes to the trash, on all devices':'Goes to the trash first',act(trashFile)));
+  lineRow('pen','Rename','',act(f=>managePrompt(f,'rename'))),lineRow('folder','Move to folder','',act(f=>managePrompt(f,'move'))),lineRow('layers','Duplicate','',act(f=>manageFile(f,'duplicate'))),...(f.versions?[lineRow('undo','Earlier versions','Go back to before your changes',act(versionSheet))]:[]),...(state.sync?[lineRow(PLACES[f.place||'synced'][0],'Where to keep it',PLACES[f.place||'synced'][1],act(placeSheet))]:[]),lineRow('trash','Delete',state.sync&&f.place!=='device'?'Goes to the trash, on all devices':'Goes to the trash first',act(trashFile)));
  openSheet('Actions',head,...(work.childElementCount?[work]:[]),el('h3','','File'),keep)
+}
+/* The original and the version before the last editing. */
+async function versionSheet(f){
+ const list=await fileVersions(f.path),box=el('div','line-list'),when=v=>new Date(v.modified*1000).toLocaleString('en-GB',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+ list.forEach((v,i)=>box.append(lineRow('undo',i?'Before the last change':'Original',when(v)+' · '+size(v.size),fromSheet(async()=>{try{await restoreVersion(f.path,v.modified);await refresh();toast('“'+f.name+'” is back as it was on '+when(v),true)}catch(e){toast(e.message)}}))));
+ openSheet('Earlier versions',el('p','muted','Kept on this device for '+KEEP_DAYS+' days. If you go back, the current version is kept here too.'),box)
 }
 function actionCircles(f,last){
  const box=el('div','acts'),add=(ico,label,run)=>{const b=button('',run,''),c=el('span');c.append(icon(ico));b.append(c,label);box.append(b)},fits=fitting(f).slice(0,3);

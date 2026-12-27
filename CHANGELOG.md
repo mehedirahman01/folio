@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.17
+
+- An Office file stays one file. Saving no longer makes copies ending in "-edited". The original and the version before your last changes stay on the device for 30 days: More, "Earlier versions". Only old formats such as .doc or .xls still get one new file beside them, because the editor cannot write them.
+- A new document is a draft until you save it once: Folio asks for a name, or throws it away. If you only looked, nothing is kept and nothing is asked.
+- After that, and for all existing files, Folio saves automatically and says so. "Save" is only there while something is not saved. On leaving a changed file, "Undo changes" takes everything back.
+- On the iPhone, the bar with the arrows and the tick no longer covers Folio's buttons while you read, and the keyboard in Excel opens only when you edit a cell.
+- Word stays dark in dark mode, also while writing.
+- After Save you can go on typing at once. Presentations made with Folio 1.12 or older show their slide layouts in English instead of Chinese.
+
+## 1.16.1
+
+- Fix, important on iPhone, iPad and Safari on the Mac: a file could turn into a single byte after Folio was opened again. Folio 1.3 to 1.16 caused this with a small storage check at every start, and the first file saved afterwards could be hit. The cause is gone, and leftovers of it are cleared once.
+- Damaged files are recognised. Sync never sends them to Google Drive and fetches the good version from there, also an earlier one that Google still keeps (usually for 30 days). Without sync or a shared copy a damaged file cannot be recovered.
+- The Office editor checks each file before it replaces the last good one, and does not open a damaged file.
+- The blue frame around the recent files on Home no longer appears on phones.
+
 ## 1.16
 
 - Files you send to another Folio user are now end-to-end encrypted: on your device, separately for each of the other person's devices. Folio's server stores a package that it cannot open. It no longer sees the file's name, type or contents, only who sends to whom, when, and roughly how much.

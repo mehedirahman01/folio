@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 BASE = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788')
 SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
-PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'results', 'unfinished', 'convert', 'choose', 'modes']
+PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'results', 'unfinished', 'convert', 'choose', 'modes']
 def ok(what): print('ok ', what, flush=True)
 def b64(image, fmt='PNG', **kw):
     out = io.BytesIO(); image.save(out, fmt, **kw); return base64.b64encode(out.getvalue()).decode()
@@ -295,7 +295,10 @@ def world(browser):
         if p.startswith('/upload/drive/v3/files') and q.method != 'PUT':
             if S.get('quota'): return send({'error': {'errors': [{'reason': 'storageQuotaExceeded'}]}}, 403)
             i = p.split('/')[5] if q.method == 'PATCH' else 'f%d' % len(F); assert qs['uploadType'] == ['resumable']; F.setdefault(i, {}).update(body); H.update({'Location': 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=' + i, 'Access-Control-Expose-Headers': 'Location'}); return send({})
-        if p.startswith('/upload/drive'): i = qs['upload_id'][0]; F[i]['data'] = q.post_data_buffer or b''; return send(info(i))
+        if p.startswith('/upload/drive'): i = qs['upload_id'][0]; F[i]['data'] = q.post_data_buffer or b''; F[i].setdefault('versions', []).append(F[i]['data']); return send(info(i))
+        if '/revisions' in p:
+            v = F[fid]['versions']; n = p.split('/revisions')[1].strip('/')
+            return send(v[int(n)], raw=True) if n else send({'revisions': [{'id': str(k), 'size': str(len(x)), 'modifiedTime': '2026-12-27T00:00:%02dZ' % k} for k, x in enumerate(v)]})
         if p.endswith('/permissions'):
             if S.get('noshare'): return send({'error': {'message': 'no'}}, 403)
             assert body == {'role': 'reader', 'type': 'anyone'}; F[fid]['open'] = True; return send({})
@@ -317,6 +320,24 @@ def world(browser):
         ctx.route('**/cloud-config.json', lambda r: r.fulfill(json={'url': U, 'anon_key': 'sb_publishable_test', **({'google_client_id': S['client']} if S.get('client') else {})})); ctx.route(U + '/**', handle); ctx.route('https://www.googleapis.com/**', handle)
         return ctx, open_app(ctx)
     return S, U, kind, device, "([a,d])=>connectedCall(a,d||{}).catch(e=>({error:e.message}))"
+def damaged(browser):
+    """Folio 1.3 to 1.16 could store one byte instead of a file on Safari. It must not spread, and the good version comes back."""
+    S, U, kind, device, call = world(browser); S['linked'] = True; S['expires'] = 3600
+    here = "async()=>Object.fromEntries(await Promise.all((await listStore('files')).map(async f=>[f.path,await f.blob.text()])))"
+    def go(d): d.evaluate("async()=>{clearTimeout(soon);for(let i=0;i<200&&cloudBusy;i++)await new Promise(r=>setTimeout(r,25))}"); r = d.evaluate(call, ['sync-now', {}]); assert not r.get('error'), r; return r
+    def start(): c, d = device(); d.evaluate("()=>{window.autoSync=async()=>{}}"); d.evaluate(call, ['signin', {'email': 'alice@example.com', 'password': 'correct-horse'}]); d.evaluate(call, ['sync-enable', {}]); return d
+    # An old record has no size beside it, a new one has.
+    ruin = lambda d, path, size='null': d.evaluate("([p,n])=>tx(['files'],'readwrite',async t=>{const s=t.objectStore('files'),{size,...r}=await reqResult(s.get(p));await reqResult(s.put({...r,blob:new Blob(['x']),...(n==='null'?{}:{size:n})}))})", [path, size])
+    put = lambda d, path, text: d.evaluate("([p,t])=>storeFile(p,new Blob([t]),true)", [path, text]); live = lambda: {f['name']: f['data'].decode() for f in kind('synced')}
+    a, b = start(), start(); files = {n + '.pptx': 'slides ' + n for n in 'abcd'}
+    for n, t in files.items(): put(a, n, t)
+    go(a); go(b); ruin(a, 'a.pptx'); ruin(a, 'b.pptx', 8); assert 'damaged' in a.evaluate("()=>localFile('a.pptx').then(()=>'opened',e=>e.message)")
+    go(a); go(b); assert a.evaluate(here) == b.evaluate(here) == live() == files; ok('a damaged file never reaches Drive; the good one replaces it here')
+    f = next(f for f in kind('synced') if f['name'] == 'c.pptx'); f['data'] = b'x'; f['versions'].append(b'x'); f['description'] = json.dumps({'path': 'c.pptx', 'hash': hashlib.sha256(b'x').hexdigest()}); ruin(a, 'c.pptx')
+    go(b); go(a); go(b); assert a.evaluate(here) == b.evaluate(here) == live() == files, (a.evaluate(here), live()); ok('damaged in Drive already: an earlier version from Drive comes back on every device')
+    a.evaluate("()=>localManage(new URLSearchParams({action:'move',path:'d.pptx',dest:'e.pptx'}))"); ruin(a, 'e.pptx'); go(a); assert live()['d.pptx'] == 'slides d' and a.evaluate(here)['d.pptx'] == 'slides d' and 'e.pptx' not in live(); ok('renamed and damaged: the good one stays in Drive and comes back')
+    put(a, 'only.docx', 'never synced'); ruin(a, 'only.docx'); r = go(a); assert {'path': 'only.docx', 'why': 'damaged'} in r['problems'] and 'only.docx' not in live() and 'only.docx' in a.evaluate(here); ok('without a good version the file is named, not removed')
+    put(a, 'x.txt', 'x'); assert a.evaluate("()=>localFile('x.txt').then(f=>f.blob.text())") == 'x'; go(a); go(b); assert b.evaluate(here)['x.txt'] == 'x'; ok('a text that really is one letter is left alone')
 def sync(browser):
     """Two-way sync: several devices, one Drive. No case may lose a file."""
     S, U, kind, device, call = world(browser); S['linked'] = True; S['expires'] = 3600

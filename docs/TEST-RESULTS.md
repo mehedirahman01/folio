@@ -2,6 +2,27 @@
 
 Newest version first.
 
+## Added in v1.17, one file, drafts and the iPhone's keyboard bar
+
+| Test | What was tried | Result |
+|---|---|---|
+| `office_editor_test.py onefile`, Chromium as a phone | One file after any number of saves, "Undo changes", "Earlier versions" with the original, moving a file with its versions, versions dropped after 30 days. New documents: only looked, closed the question, discarded before and after a draft was kept, named on Save and on leaving, a name that is taken | Pass |
+| `office_editor_test.py focus`, Chromium that calls itself an iPhone | The editor's hidden text field has no focus while reading in Word, while moving around in Excel, and on a slide until text is tapped; it gets it for writing | Pass |
+| `office_editor_test.py turn`, `western` | The page in Word is dark while editing; old presentations with Chinese layout names show them in English | Pass |
+| `webkit_storage_test.py`, Safari's engine (WebKitGTK) | A file with two earlier versions, replaced three times, is whole after a restart | Pass |
+
+Not tried: a real iPhone. The bar with the arrows and the flickering keyboard only exist there; the test only shows that their cause, the focus, is gone.
+
+## Added in v1.16.1, files that turned into one byte
+
+| Test | What was tried | Result |
+|---|---|---|
+| `webkit_storage_test.py`, Safari's engine (WebKitGTK), normal profile, three starts | The old check damages files after a restart (reproduced). With the repair, 12 stored, 6 replaced and one moved file are whole after a restart, also with old leftovers present. Without the clean-up the same test fails | Pass |
+| `launch_test.py damaged`, Chromium with a stand-in for Drive | Damaged here, damaged in Drive already, damaged and renamed, damaged without any good version, a text that really is one letter | Pass |
+| `office_editor_test.py broken`, Chromium as a phone | The editor hands back one byte once and twice, opening damaged files | Pass |
+
+Not tried: a real iPhone, and earlier versions in the real Google Drive.
+
 ## Added in v1.16, encrypted sharing
 
 All of it on Linux against a stand-in for the server, except the database rules, which ran in a real PostgreSQL 16.

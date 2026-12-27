@@ -126,12 +126,19 @@ function officeBar(frame,kind,d,fresh=false){
   if(short!==plain){plain=short;root.classList.toggle('folio-simple',short);d.toggleAttribute('data-short',short);api.asc_setVisiblePasteButton?.(!short);own.plain?.(short);shade()}fit()
  }
  const draw=()=>{row.replaceChildren(...own.row().filter(Boolean));mark({})};
- const setReading=on=>{reading=on;d.toggleAttribute('data-reading',on);shut();api.asc_setRestriction(on?w.Asc.c_oAscRestrictionType.View:w.Asc.c_oAscRestrictionType.None);if(on)w.document.activeElement?.blur?.();draw();fit()};
+ /* An iPhone lays its own bar with arrows and a tick over Folio's buttons as soon as the editor's hidden text field has the focus, even without
+    a keyboard, and the editor takes the focus at every opportunity. So it doesn't get it while nothing can be typed. On a slide only the tap
+    itself shows whether it is on text, so there the field lets go a moment later. */
+ const field=w.document.getElementById('area_id'),iPhone=/iPhone/.test(navigator.userAgent),take=field.focus;let resting=false,letGo;
+ const still=()=>plain&&!stopped&&(reading||iPhone&&field.inputMode==='none'&&(sheet||resting));field.focus=(...x)=>{if(!still())take.apply(field,x)};
+ const quiet=()=>{clearTimeout(letGo);if(still())field.blur();else if(iPhone&&plain&&field.inputMode==='none')letGo=setTimeout(()=>{resting=true;quiet()},300)};
+ field.addEventListener('focus',()=>{if(!still())quiet()});w.addEventListener('pointerdown',()=>{resting=false},true);
+ const setReading=on=>{reading=on;d.toggleAttribute('data-reading',on);shut();api.asc_setRestriction(on?w.Asc.c_oAscRestrictionType.View:w.Asc.c_oAscRestrictionType.None);if(on)quiet();draw();fit()};
  const on=(name,fn)=>api.asc_registerCallback(name,(...x)=>{if(!stopped)try{fn(...x)}catch(e){console.warn(e)}});
  on(run.undo,v=>undo.disabled=!v);on(run.redo,v=>redo.disabled=!v);on('asc_onContextMenu',held);on('asc_onSetSearchCurrent',(a,b)=>run.onSearch?.(a,b));on('asc_onReplaceAll',(n,some)=>run.onReplaced?.(some??n));
- const kit={w,api,run,d,frame,now,mark,fresh,row,strip,act,key,toggle,choice,follow,pick,color,colors,line,label,tiles,form,count,picture,show,shut,opener,letters,link,shapes,table,search,clip,rest,fit,on,back,busy,draw,setReading,writing,isReading:()=>reading,isPlain:()=>plain,isStopped:()=>stopped};
+ const kit={w,api,run,d,frame,now,mark,fresh,row,strip,act,key,toggle,choice,follow,pick,color,colors,line,label,tiles,form,count,picture,show,shut,quiet,opener,letters,link,shapes,table,search,clip,rest,fit,on,back,busy,draw,setReading,writing,isReading:()=>reading,isPlain:()=>plain,isStopped:()=>stopped};
  const own=officeKinds[kind](kit);draw();d.querySelector('header .office-title').after(past);
  const turned=()=>{float.remove();fit()};window.addEventListener('resize',turned);smallScreen.addEventListener('change',apply);d.addEventListener('folio-keyboard',apply);apply();own.start?.();
  const look=new MutationObserver(shade);look.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
- bar._stop=()=>{stopped=true;clearTimeout(timer);own.stop?.();look.disconnect();float.remove();window.removeEventListener('resize',turned);smallScreen.removeEventListener('change',apply)};bar._own=own;return bar
+ bar._stop=()=>{stopped=true;clearTimeout(timer);clearTimeout(letGo);own.stop?.();look.disconnect();float.remove();window.removeEventListener('resize',turned);smallScreen.removeEventListener('change',apply)};bar._own=own;return bar
 }

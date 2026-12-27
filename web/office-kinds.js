@@ -81,7 +81,7 @@ const officeKinds={
     return [context==='object'?k.opener('image','Picture or shape',officeObject(k,run,wraps),null,true):context==='table'?k.opener('table','Table',officeTable(k),null,true):context==='link'?k.key('link','Link',k.link):null,
      k.opener('plus','Insert',insert,null,true),k.toggle('bold','Bold',run.bold),k.toggle('italic','Italic',run.italic),k.toggle('line','Underline',run.line,null,'underline'),k.opener('letters','Font, size and colour',k.letters),k.opener('left','Alignment and lists',paragraph),k.opener('more','More',k.rest,null,true)]},
    rest:()=>[['contents','Contents',()=>k.show('Contents',contents(),null,true),true],['eye','Read',()=>k.setReading(true)],text?['page','Paper view',paper]:['fit','Fit to screen',paper],['text','Count words',()=>{counting=true;api.startGetDocInfo()}]],
-   shade:dark=>api.asc_setContentDarkMode((dark??document.documentElement.classList.contains('dark'))&&k.isPlain()&&text),
+   shade:dark=>api.asc_setContentDarkMode((dark??document.documentElement.classList.contains('dark'))&&k.isPlain()),
    plain:short=>{began=Date.now();if(!short&&k.isReading())k.setReading(false);soon(short?300:0)},
    fit:()=>{if(k.isPlain()&&frame.clientWidth!==width)soon()},start:()=>{if(!k.fresh&&k.isPlain())k.setReading(true)},stop:()=>clearTimeout(timer)};
   return own
@@ -89,7 +89,7 @@ const officeKinds={
  XLSX(k){
   const {w,api,run,on,mark,strip}=k,A=w.Asc;let editing=false,formula=false,drawn='',keys=true;
   /* A tap only chooses a cell. The keyboard comes when something is to be typed, or it would cover half of the sheet all the time. */
-  const area=()=>w.document.getElementById('area_id'),hush=on=>{const a=area();if(a)a.inputMode=on&&k.isPlain()?'none':'text'};
+  const area=()=>w.document.getElementById('area_id'),hush=on=>{const a=area();if(a)a.inputMode=on&&k.isPlain()?'none':'text';if(on)k.quiet()};
   const edit=()=>{hush(false);const a=area();a?.blur();a?.focus({preventScroll:true});const o=new w.AscCommonExcel.CEditorEnterOptions();o.focus=true;api.wb._onEditCell(o)};
   const type=t=>api.asc_enterText([...t].map(c=>c.codePointAt(0))),closeEdit=ok=>{api.asc_closeCellEditor(!ok);hush(true);area()?.blur();setTimeout(()=>k.back(),0)};
   const cell=()=>[k.line(...officeAligns(k,run,true),k.toggle('wrap','Wrap text',v=>api.asc_setCellTextWrap(v)),k.toggle('merge','Join cells',v=>api.asc_mergeCells(v?A.c_oAscMergeOptions.Merge:A.c_oAscMergeOptions.None))),
@@ -125,7 +125,7 @@ const officeKinds={
    const was=now();mark({bold:x.asc_getFontBold(),italic:x.asc_getFontItalic(),line:x.asc_getFontUnderline(),strike:x.asc_getFontStrikeout(),raised:x.asc_getFontSuperscript(),lowered:x.asc_getFontSubscript(),font:x.asc_getFontName(),size:x.asc_getFontSize(),align:x.asc_getHorAlign(),wrap:x.asc_getWrapText(),merge:m===A.c_oAscMergeOptions.Merge||m===A.c_oAscMergeOptions.MergeCenter,format:x.asc_getNumFormat(),object,link:h?{raw:h,url:h.asc_getHyperlinkUrl()||'',text:h.asc_getText()}:null});if(was!==now())k.draw()};
   const now=()=>k.now.object?'object':k.now.link?'link':'';
   on('asc_onSelectionChanged',show);on('asc_onEditorSelectionChanged',x=>mark({bold:x.asc_getFontBold(),italic:x.asc_getFontItalic(),line:x.asc_getFontUnderline()}));
-  on('asc_onEditCell',state=>{const E=A.c_oAscCellEditorState,was=editing;if(state===E.editEnd)editing=formula=false;else{editing=true;if(state===E.editFormula)formula=true;else if(state===E.editText||state===E.editEmptyCell)formula=false}if(was!==editing){hush(!editing);if(!editing)tabs();k.draw()}});
+  on('asc_onEditCell',state=>{const E=A.c_oAscCellEditorState,was=editing;if(state===E.editEnd)editing=formula=false;else{editing=true;if(state===E.editFormula)formula=true;else if(state===E.editText||state===E.editEmptyCell)formula=false}if(was!==editing){hush(!editing);if(editing&&k.isPlain()&&!/^(area_id|ce-cell-content)$/.test(w.document.activeElement?.id))area()?.focus({preventScroll:true});if(!editing)tabs();k.draw()}});
   const own={
    row:()=>editing?[k.key('close','Leave the cell as it was',()=>closeEdit(false)),(()=>{const n=el('div','office-signs');for(const [t,name] of [['=','Equals'],['+','Plus'],['-','Minus'],['*','Times'],['/','Divided by'],['(','Open bracket'],[')','Close bracket'],[':','To, as in A1:A5'],[A.asc_getFunctionArgumentSeparator?.()||api.asc_getFunctionArgumentSeparator?.()||';','Next value'],['%','Percent'],['$','Keep fixed']]){const b=button({'*':'×','/':'÷','-':'−'}[t]||t,()=>k.busy(()=>type(t)),'');b.setAttribute('aria-label',name);n.append(b)}return n})(),k.key('check','Done',()=>closeEdit(true))]
     :[now()==='object'?k.opener('image','Picture or shape',officeObject(k,run),null,true):k.key('pen','Edit cell',()=>k.busy(edit)),now()==='link'?k.key('link','Link',k.link):null,k.toggle('bold','Bold',run.bold),k.opener('letters','Font, size and colour',k.letters),k.opener('left','Alignment and cell colour',cell),k.opener('digits','Number format',numbers),k.opener('sum','Functions',functions,null,true),k.opener('cells','Rows, columns and more',grid,null,true),k.opener('more','More',k.rest,null,true)],
@@ -136,7 +136,9 @@ const officeKinds={
  PPTX(k){
   const {w,api,run,on,mark,strip,frame}=k,logic=()=>api.WordControl.m_oLogicDocument;let context='',timer,shown='';
   const count=()=>api.getCountPages(),at=()=>api.getCurrentPage(),go=i=>{api.WordControl.GoToPage(i);k.fit()};
-  const layouts=()=>{const s=logic().Slides[at()]||logic().Slides[0];return (s?.Layout?.Master?.sldLayoutLst||[]).map((l,i)=>[i,l.cSld?.name||'Layout '+(i+1)])};
+  /* Presentations made with Folio up to 1.12 carry the editor's Chinese layout names in the file. */
+  const old={'标题幻灯片':'Title Slide','标题和内容':'Title and Content','节标题':'Section Header','两栏内容':'Two Content','比较':'Comparison','仅标题':'Title Only','空白':'Blank','内容与标题':'Content with Caption','图片与标题':'Picture with Caption','标题和竖排文字':'Title and Vertical Text','竖排标题与文本':'Vertical Title and Text'};
+  const layouts=()=>{const s=logic().Slides[at()]||logic().Slides[0];return (s?.Layout?.Master?.sldLayoutLst||[]).map((l,i)=>[i,old[l.cSld?.name]||l.cSld?.name||'Layout '+(i+1)])};
   const chooseLayout=(title,use)=>k.show(title,[(()=>{const n=el('div','office-list');for(const [i,name] of layouts())n.append(button(name,()=>{k.shut();k.busy(()=>use(i));later()},'link'));return n})()],null,true);
   // The slides
   const box=el('div','office-slides');box.setAttribute('role','listbox');box.setAttribute('aria-label','Slides');const seen=new IntersectionObserver(list=>{for(const e of list)if(e.isIntersecting)paint(e.target)},{root:box,rootMargin:'200px'});
@@ -154,7 +156,7 @@ const officeKinds={
   const insert=()=>[k.tiles(['slide','Slide',()=>chooseLayout('New slide',v=>api.AddSlide(v)),true],['text','Text box',()=>run.shape('textRect')],['image','Picture',()=>k.picture(run.picture),true],['shapes','Shape',()=>k.shapes(run.shape),true],['table','Table',()=>k.table(run.table),true],['link','Link',k.link,true])];
   const T=w.Asc,place=()=>[['front','To the front',()=>api.shapes_bringToFront()],['behind','To the back',()=>api.shapes_bringToBack()],['center','Centre',()=>{api.put_ShapesAlign(T.c_oAscAlignShapeType.ALIGN_CENTER,T.c_oAscObjectsAlignType.Slide);api.put_ShapesAlign(T.c_oAscAlignShapeType.ALIGN_MIDDLE,T.c_oAscObjectsAlignType.Slide)}],['copy','Duplicate',()=>{run.whole();api.Copy();api.Paste()}]];
   officeText(k,run);on('asc_onStrikeout',v=>mark({strike:!!v}));on('asc_onVerticalAlign',v=>mark({raised:v===1,lowered:v===2}));on('asc_onListType',t=>{const type=t?.get_ListType?.(),some=t?.get_ListSubType?.()!==-1;mark({bullets:type===0&&some,numbers:type===1&&some})});
-  on('asc_onFocusObject',list=>{const f=officeFocus(k,list),next=f.table?'table':f.object?'object':'';mark(f);const a=w.document.getElementById('area_id');if(a)a.inputMode=k.isPlain()&&!f.text&&!f.object&&!f.table?'none':'text';if(next!==context){context=next;k.draw()}later(600,false)});
+  on('asc_onFocusObject',list=>{const f=officeFocus(k,list),next=f.table?'table':f.object?'object':'';mark(f);const a=w.document.getElementById('area_id');if(a)a.inputMode=k.isPlain()&&!f.text&&!f.object&&!f.table?'none':'text';k.quiet();if(next!==context){context=next;k.draw()}later(600,false)});
   /* An empty slide shows small buttons for a table, a picture and so on. On a computer they open menus made for a mouse. */
   const spots=api.WordControl.m_oDrawingDocument.placeholders,P=w.AscCommon.PlaceholderButtonType,usual=spots.callCallback,spotPicture=place=>k.picture(url=>api.AddImageUrl([url],undefined,undefined,place));
   const spot={[P.Table]:place=>k.table((c,r)=>api.put_Table(c,r,place)),[P.Image]:spotPicture,[P.ImageUrl]:spotPicture};

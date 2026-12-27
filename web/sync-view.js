@@ -40,7 +40,7 @@ function syncLine(detail=false){
  const follow=setInterval(()=>{if(!box.isConnected)return clearInterval(follow);if(!document.hidden)look()},700);box.look=look;return box
 }
 function problemList(problems){
- const list=el('div','sync-problems'),words={full:'No space in Google Drive',large:'Over 50 MB','device-full':'No space on this device, only in Drive',gone:'No longer in Google Drive'};
+ const list=el('div','sync-problems'),words={full:'No space in Google Drive',large:'Over 50 MB','device-full':'No space on this device, only in Drive',gone:'No longer in Google Drive',damaged:'Damaged, no good version found in Google Drive'};
  for(const p of problems.slice(0,50)){const r=el('p');r.append(el('strong','',filename(p.path)),el('small','muted',words[p.why]));list.append(r)}return list
 }
 async function syncSheet(){

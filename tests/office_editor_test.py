@@ -31,11 +31,13 @@ class App:
         self.page.evaluate("async([n,d])=>{await storeFile(n,new Blob([Uint8Array.from(atob(d),x=>x.charCodeAt(0))]),true);await refresh()}", [name, base64.b64encode(data).decode()])
     def get(self, name):
         return base64.b64decode(self.page.evaluate("async n=>{const b=new Uint8Array(await (await localFile(n)).blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=9999)s+=String.fromCharCode(...b.subarray(i,i+9999));return btoa(s)}", name))
+    def old(self, name, n):
+        return base64.b64decode(self.page.evaluate("async([p,n])=>{const x=thaw((await getStore('files',p)).versions[n]),b=new Uint8Array(await x.blob.arrayBuffer());let s='';for(const c of b)s+=String.fromCharCode(c);return btoa(s)}", [name, n]))
     def open(self, name):
         self.page.evaluate("n=>{openOfficeEditor(state.files.find(f=>f.path===n))}", name); self.ready()
     def ready(self):
         self.inner().locator('#id_main_view, #editor_sdk, #ws-canvas').first.wait_for()
-        expect(self.button('Save')).to_be_enabled(timeout=40000)
+        expect(self.page.locator('.office-editor[data-opened]')).to_have_count(1, timeout=40000)
         # The editing surface takes input once its own loading mask is gone.
         self.page.wait_for_function("()=>{const w=document.querySelector('.office-editor iframe').contentWindow.document.querySelector('iframe')?.contentWindow;const d=w?.document;return d&&d.querySelector('canvas')&&!d.querySelector('#loading-mask,.loadmask,.asc-loadmask')}"); self.page.wait_for_timeout(1500)
     def inner(self): return self.page.frame_locator('.office-editor iframe').frame_locator('iframe')
@@ -43,7 +45,8 @@ class App:
     def click(self, x, y):
         b = self.page.locator('.office-editor iframe').bounding_box(); self.page.mouse.click(b['x'] + b['width'] * x, b['y'] + b['height'] * y); self.page.wait_for_timeout(300)
     def save(self):
-        self.button('Save').click(); expect(self.page.locator('.office-title span')).to_have_text('Saved', timeout=40000)
+        """The button is only there for changes; without any, the same saving is started directly."""
+        self.page.evaluate("()=>{const d=document.querySelector('.office-editor'),b=d.querySelector('.office-save');b.disabled?d._save(true):b.click();document.querySelector('.name-sheet .primary')?.click()}"); expect(self.page.locator('.office-title span')).to_have_text('Saved', timeout=40000)
     def back(self): self.button('Back').click(); expect(self.page.locator('.office-editor')).to_have_count(0)
     def done(self):
         assert not self.outside, self.outside; assert not self.errors, self.errors; self.browser.close()
@@ -53,16 +56,17 @@ def text(data, part): return re.sub('<[^>]+>', '', zipfile.ZipFile(io.BytesIO(da
 def word(pw):
     a = App(pw); original = sample('docx'); a.put('a.docx', original); a.open('a.docx')
     a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO WELT'); expect(a.page.locator('.office-title span')).to_have_text('Not saved yet')
-    a.save(); t = text(a.get('a-edited.docx'), 'word/document.xml'); assert 'HALLO WELT' in t and 'গান' in t, t; assert a.get('a.docx') == original
+    a.save(); t = text(a.get('a.docx'), 'word/document.xml'); assert 'HALLO WELT' in t and 'গান' in t, t
     a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('!'); a.back()  # Leaving saves what was typed last.
-    a.open('a-edited.docx'); a.save(); assert 'HALLO WELT!' in text(a.get('a-edited.docx'), 'word/document.xml')
-    assert a.page.evaluate("state.files.map(f=>f.path).sort().join()") == 'a-edited.docx,a.docx'; a.done()
+    a.open('a.docx'); a.save(); assert 'HALLO WELT!' in text(a.get('a.docx'), 'word/document.xml')
+    assert a.page.evaluate("state.files.map(f=>f.path).join()") == 'a.docx'; a.back()
+    assert a.old('a.docx', 0) == original and 'HALLO WELT!' in text(a.old('a.docx', 1), 'word/document.xml'); a.done()
 def excel(pw):
     a = App(pw, phone=True); a.put('a.xlsx', sample('xlsx')); a.open('a.xlsx'); a.page.keyboard.type('40'); a.page.keyboard.press('Enter'); a.page.wait_for_timeout(500); a.save()
-    x = zipfile.ZipFile(io.BytesIO(a.get('a-edited.xlsx'))).read('xl/worksheets/sheet1.xml').decode(); assert '<v>40</v>' in x and '<v>43</v>' in x and 'A1+A2' in x, x; a.done()
+    x = zipfile.ZipFile(io.BytesIO(a.get('a.xlsx'))).read('xl/worksheets/sheet1.xml').decode(); assert '<v>40</v>' in x and '<v>43</v>' in x and 'A1+A2' in x, x; a.done()
 def slides(pw):
     a = App(pw); a.put('a.pptx', sample('pptx')); a.open('a.pptx'); a.click(.6, .3); a.page.mouse.dblclick(760, 270); a.page.keyboard.press('End'); a.page.keyboard.type(' NEU'); a.page.wait_for_timeout(500); a.save()
-    t = text(a.get('a-edited.pptx'), 'ppt/slides/slide1.xml'); assert 'NEU' in t and 'Mein Vortrag'[:4] in t, t; a.done()
+    t = text(a.get('a.pptx'), 'ppt/slides/slide1.xml'); assert 'NEU' in t and 'Mein Vortrag'[:4] in t, t; a.done()
 class Phone(App):
     """A small phone, used by touch. Buttons are found by the name a screen reader says."""
     def __init__(self, pw, name=None, data=None, size=(360, 700), init=None):
@@ -94,7 +98,7 @@ class Phone(App):
         for b in self.bar.locator('button:visible, select:visible, input:visible').all():
             if b.evaluate("b=>!!b.closest('.office-signs,.office-tabs,.office-slides')"): continue
             box = b.bounding_box(); assert box['height'] >= 40 and box['width'] >= 32 and box['x'] >= -1 and box['x'] + box['width'] <= wide + 1, (b.evaluate('b=>b.outerHTML.slice(0,120)'), box)
-    def result(self): self.save(); return self.get(self.page.evaluate("state.files.map(f=>f.path).find(p=>/-edited/.test(p))||state.files[0].path"))
+    def result(self): self.save(); return self.get(self.page.evaluate("state.files[0].path"))
     def shot(self, name):
         if os.environ.get('FOLIO_SHOTS'): self.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/' + name + '.png')
 
@@ -132,6 +136,14 @@ def insert(pw):
     a.back(); a.page.evaluate("()=>{openOfficeEditor(state.files[0])}"); a.ready(); a.page.wait_for_timeout(1200); expect(a.find('Edit')).to_be_visible(); assert a.ask("return api.WordControl.m_oLogicDocument.GetAllTables().length") == 1; a.shot('reopened'); a.done()
 KEYBOARD = """(()=>{if(window!==top)return;const v=new EventTarget();let h=0;Object.defineProperties(v,{height:{get:()=>innerHeight-h},offsetTop:{get:()=>0},offsetLeft:{get:()=>0},width:{get:()=>innerWidth},scale:{get:()=>1},pageTop:{get:()=>0},pageLeft:{get:()=>0}});
 Object.defineProperty(window,'visualViewport',{value:v,configurable:true});window.keyboard=on=>{h=on?320:0;v.dispatchEvent(new Event('resize'))}})()"""
+def focus(pw):
+    """On an iPhone a focused text field alone brings a bar with arrows and a tick that covers Folio's buttons. No focus while nothing can be typed."""
+    iphone = "Object.defineProperty(navigator,'userAgent',{get:()=>'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1'})"
+    held = lambda a: a.ask("return w.document.activeElement?.id==='area_id'")
+    a = Phone(pw, 'a.docx', sample('docx'), (393, 760), iphone); assert not held(a); a.touch(180, 300); assert not held(a); a.touch(120, 200); assert not held(a); a.tap('How it looks', 'Paper'); a.touch(180, 300); assert not held(a)
+    a.tap('Edit'); a.touch(180, 200); assert held(a); a.press('Control+End'); a.type(' NEU'); assert 'NEU' in text(a.result(), 'word/document.xml'); a.done()
+    a = Phone(pw, 'a.xlsx', sample('xlsx'), (393, 760), iphone); assert not held(a); a.touch(120, 160, then=900); assert not held(a); a.tap('Edit cell'); a.page.wait_for_timeout(500); assert held(a); a.type('77'); a.tap('Done'); a.page.wait_for_timeout(600); assert not held(a); assert '<v>77</v>' in zipfile.ZipFile(io.BytesIO(a.result())).read('xl/worksheets/sheet1.xml').decode(); a.done()
+    a = Phone(pw, 'a.pptx', sample('pptx'), (393, 760), iphone); a.page.wait_for_timeout(500); assert not held(a); b = a.page.locator('.office-editor iframe').bounding_box(); a.page.mouse.dblclick(b['width'] * .5, b['y'] + b['height'] * .4); a.page.wait_for_timeout(700); assert held(a), 'text on a slide can be written'; a.type('NEU'); assert 'NEU' in text(a.result(), 'ppt/slides/slide1.xml'); a.done()
 def keyboard(pw):
     """An iPhone's keyboard lies over the page instead of making it smaller. Nothing of the page behind may show, and the full menus make room while writing."""
     for ext in ('docx', 'xlsx', 'pptx'):
@@ -153,6 +165,7 @@ def turn(pw):
         assert part() > .66, part(); a.page.set_viewport_size({'width': 740, 'height': 360}); a.page.wait_for_timeout(900); a.fits(); assert part() > .5, part(); a.shot('wide-' + ext)
         if ext == 'docx': a.tap('Edit'); a.fits(); a.tap('Insert'); a.fits(); a.tap('Close')
         a.page.evaluate("document.documentElement.classList.add('dark')"); a.page.wait_for_timeout(800); assert a.ask("return w.Common.UI.Themes.isDarkTheme()"); a.page.set_viewport_size({'width': 360, 'height': 700}); a.page.wait_for_timeout(900); a.fits(); a.shot('dark-' + ext)
+        if ext == 'docx': b = a.page.locator('.office-editor iframe').bounding_box(); from PIL import Image; assert max(Image.open(io.BytesIO(a.page.screenshot())).convert('RGB').getpixel((int(b['width'] / 2), int(b['y'] + b['height'] * .8)))) < 110, 'the page stays dark while editing'
         assert a.page.evaluate("['ui-theme-id','ui-theme','content-theme'].map(k=>localStorage.getItem(k)).join()") == a.page.evaluate("s=>{s=JSON.parse(s);return ['ui-theme-id','ui-theme','content-theme'].map(k=>s[k]??null).join()}", kept); a.done()
 def sheetbar(pw):
     a = Phone(pw, 'a.xlsx', sample('xlsx')); a.fits()
@@ -198,7 +211,7 @@ def export(pw):
         if ext == 'docx': a.tap('Edit'); a.press('Control+End'); a.type(' NEU')
         elif ext == 'xlsx': a.press('ArrowRight'); a.type('NEU'); a.press('Enter')
         else: a.tap('Insert', 'Text box'); a.page.wait_for_timeout(400); a.type('NEU')
-        a.save(); a.back(); pdf = a.page.evaluate("""async n=>{const f=await localFile(n),b=new Uint8Array(await (await officeBytes(new File([f.blob],n),()=>{})).arrayBuffer());let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s)}""", 'a-edited.' + ext)
+        a.save(); a.back(); pdf = a.page.evaluate("""async n=>{const f=await localFile(n),b=new Uint8Array(await (await officeBytes(new File([f.blob],n),()=>{})).arrayBuffer());let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s)}""", 'a.' + ext)
         t = ' '.join(p.extract_text() for p in PdfReader(io.BytesIO(base64.b64decode(pdf))).pages); assert 'NEU' in t, (ext, t)
     a.browser.close()
 def western(pw):
@@ -211,6 +224,10 @@ def western(pw):
             assert not re.search('[\u3000-\u9fff]|zh-CN', x), re.findall('.{40}(?:[\u3000-\u9fff]|zh-CN).{20}', x)[:3]; assert 'Calibri' in x
             if ext == 'pptx': assert ('de-DE' if locale == 'de-DE' else 'en-US') in x, (locale, ext, set(re.findall('[a-z]{2}-[A-Z]{2}', x)))
         a.done()
+    old, out = zipfile.ZipFile(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../web/blank/en.pptx')), io.BytesIO()  # As Folio made them up to 1.12, with the editor's own names inside.
+    with zipfile.ZipFile(out, 'w') as z:
+        for n in old.namelist(): z.writestr(n, old.read(n).replace(b'cSld name="Title Slide"', 'cSld name="标题幻灯片"'.encode()).replace(b'cSld name="Two Content"', 'cSld name="两栏内容"'.encode()))
+    a = Phone(pw, 'a.pptx', out.getvalue()); a.tap('Insert', 'Slide'); seen = a.page.locator('.office-editor').inner_text(); assert 'Title Slide' in seen and 'Two Content' in seen and not re.search('[\u3000-\u9fff]', seen), seen; a.done()
 def new(pw):
     a = App(pw, locale='en-US')
     for ext, part in (('docx', 'word/document.xml'), ('xlsx', 'xl/workbook.xml'), ('pptx', 'ppt/presentation.xml')):
@@ -221,13 +238,43 @@ def new(pw):
     a.done()
 def offline(pw):
     a = App(pw); a.put('a.docx', sample('docx')); a.open('a.docx'); a.save(); a.back(); a.context.set_offline(True); a.page.reload(); a.page.wait_for_function("window.state?.files?.length||typeof state!=='undefined'&&state.files.length")
-    a.open('a-edited.docx'); a.click(.45, .43); a.page.keyboard.type('OFFLINE'); a.save(); assert 'OFFLINE' in text(a.get('a-edited.docx'), 'word/document.xml'); a.back()
+    a.open('a.docx'); a.click(.45, .43); a.page.keyboard.type('OFFLINE'); a.save(); assert 'OFFLINE' in text(a.get('a.docx'), 'word/document.xml'); a.back()
     a.page.evaluate("()=>{newOfficeDocument('docx')}"); a.ready(); a.save(); a.browser.close()
+def broken(pw):
+    """The editor may hand back something that is no presentation (a phone short of memory). A good file is never replaced by it."""
+    a = App(pw, phone=True); a.put('a.pptx', sample('pptx')); a.page.evaluate("""()=>{window.spoil=0;window.asked=0;window.addEventListener('message',e=>{
+      if(e.data?.type!=='document:saved'||e.data.spoilt!==undefined)return;asked++;if(!spoil)return;spoil--;e.stopImmediatePropagation();
+      window.dispatchEvent(new MessageEvent('message',{source:e.source,origin:e.origin,data:{...e.data,spoilt:true,payload:{...e.data.payload,file:new File(['x'],'a.pptx')}}}))})}""")
+    a.open('a.pptx'); a.save(); good = a.get('a.pptx'); a.page.evaluate('()=>{spoil=2;asked=0}'); a.page.evaluate("()=>{document.querySelector('.office-editor')._save().catch(()=>{})}"); expect(a.page.locator('.office-title span')).to_have_text('Not saved', timeout=40000)
+    assert a.get('a.pptx') == good and a.page.evaluate('asked') == 2; a.page.evaluate('()=>{spoil=1;asked=0}'); a.save(); assert a.page.evaluate('asked') == 2 and 'Mein Vortrag' in text(a.get('a.pptx'), 'ppt/slides/slide1.xml'); a.back()
+    for name in ('b.pptx', 'b.docx', 'b.xlsx'):  # A damaged file gets a plain answer instead of an editor that could save over it.
+        a.put(name, b'x'); a.page.evaluate("n=>{openOfficeEditor(state.files.find(f=>f.path===n))}", name); expect(a.page.locator('.office-wait')).to_contain_text('is damaged'); assert a.button('Save').is_disabled(); a.page.locator('.office-wait').get_by_role('button', name='Close').click()
+    whole = a.page.evaluate("async()=>{const b=await (await localFile('a.pptx')).blob.arrayBuffer();return [officeFileWhole(b,'pptx'),officeFileWhole(b,'docx'),officeFileWhole(b.slice(0,b.byteLength-9),'pptx'),officeFileWhole(new ArrayBuffer(0),'xlsx')]}"); assert whole == [True, False, False, False], whole
+    a.done()
+def onefile(pw):
+    """A file stays one file, with a way back. A new document exists only after a change, and leaving never asks."""
+    a = App(pw, phone=True); names = lambda: a.page.evaluate("async()=>{await refresh();return state.files.map(f=>f.path).sort()}"); part = lambda n='a.docx': text(a.get(n), 'word/document.xml'); toast = a.page.locator('#toast'); undo = lambda label: (toast.get_by_role('button', name=label).click(), a.page.wait_for_timeout(700))
+    write = lambda t: (a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap() if a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).count() else None, a.page.wait_for_timeout(400), a.page.keyboard.press('Control+End'), a.page.keyboard.type(t), a.page.wait_for_timeout(400))
+    a.page.evaluate("()=>{newOfficeDocument('docx')}"); a.ready(); assert a.button('Save').is_enabled(); a.back(); assert names() == [] and not toast.is_visible()  # Only looked.
+    original = sample('docx'); a.put('a.docx', original); a.open('a.docx'); a.page.locator('.office-bar').wait_for(); a.page.wait_for_timeout(1200); expect(a.page.locator('.office-save')).to_have_text('Saved'); expect(a.page.locator('.office-title span')).to_have_text('Autosave is on'); a.back(); assert a.get('a.docx') == original and not toast.is_visible()
+    a.open('a.docx'); a.page.wait_for_timeout(1500); write(' EINS'); expect(a.button('Save')).to_have_text('Save'); a.save(); expect(a.page.locator('.office-save')).to_be_disabled(); write(' ZWEI'); a.back(); assert names() == ['a.docx'] and 'EINS ZWEI' in part(); expect(toast).to_contain_text('Saved'); a.put('b.txt', b'b')
+    a.open('a.docx'); a.page.wait_for_timeout(1500); write(' DREI'); a.back(); assert 'DREI' in part(); undo('Undo changes'); assert 'ZWEI' in part() and 'DREI' not in part() and names() == ['a.docx', 'b.txt']
+    a.page.evaluate("async()=>{await refresh();fileSheet(state.files.find(f=>f.path==='a.docx'))}"); a.page.get_by_role('button', name='Earlier versions').click(); a.page.wait_for_timeout(400); a.page.screenshot(path=os.environ.get('FOLIO_SHOTS', '/tmp') + '/versions.png'); a.page.get_by_role('button', name='Original').click(); a.page.wait_for_timeout(700); assert a.get('a.docx') == original and 'ZWEI' in text(a.old('a.docx', 1), 'word/document.xml')
+    a.page.evaluate("()=>localManage(new URLSearchParams({action:'move',path:'a.docx',dest:'c.docx'}))"); assert len(a.page.evaluate("fileVersions('c.docx')")) == 2; a.page.evaluate("tx(['files'],'readwrite',async t=>{const s=t.objectStore('files'),x=await reqResult(s.get('c.docx'));x.versions[0].kept-=31*86400;await reqResult(s.put(x))})"); a.page.evaluate('dropOldVersions()'); assert len(a.page.evaluate("fileVersions('c.docx')")) == 1
+    assert a.page.evaluate("async()=>{const x=(await getStore('files','c.docx'));return await putSynced('c.docx',new Blob(['from another device']),{expect:x.modified})&&(await fileVersions('c.docx')).length}") == 1  # Sync keeps them.
+    sheet = a.page.locator('.name-sheet'); title = a.page.locator('.office-title'); new = lambda t: (a.page.evaluate("()=>{newOfficeDocument('docx')}"), a.ready(), a.page.locator('.office-bar').wait_for(), a.page.wait_for_timeout(1200), write(t))
+    new('nur Test'); a.button('Back').click(); expect(sheet).to_contain_text('Keep this document?'); a.page.wait_for_timeout(500); a.page.screenshot(path=os.environ.get('FOLIO_SHOTS', '/tmp') + '/name.png'); sheet.get_by_role('button', name='Close').click(); assert a.page.locator('.office-editor').count() == 1  # Closing the question goes on writing.
+    a.button('Back').click(); sheet.get_by_role('button', name='Discard').click(); a.page.locator('.office-editor').wait_for(state='detached', timeout=40000); assert names() == ['b.txt', 'c.docx']
+    new('Entwurf'); expect(title).to_contain_text('Draft kept', timeout=60000); assert len(names()) == 3; a.button('Back').click(); sheet.get_by_role('button', name='Discard').click(); a.page.locator('.office-editor').wait_for(state='detached', timeout=40000); assert names() == ['b.txt', 'c.docx'] and a.page.evaluate("async()=>(await listStore('trash')).length") == 1
+    new('Brief'); a.button('Save').click(); assert sheet.get_by_role('button', name='Discard').count() == 0; sheet.locator('input').fill('An Oma.docx'); sheet.get_by_role('button', name='Save').click(); expect(title).to_contain_text('An Oma.docx'); a.page.wait_for_timeout(500); write(' MEHR'); expect(title).to_contain_text('Saved automatically', timeout=60000); a.page.screenshot(path=os.environ.get('FOLIO_SHOTS', '/tmp') + '/auto.png'); a.back(); assert names() == ['An Oma.docx', 'b.txt', 'c.docx'] and 'Brief MEHR' in part('An Oma.docx')
+    undo('Undo changes'); assert 'Brief' in part('An Oma.docx') and 'MEHR' not in part('An Oma.docx')
+    new('Zwei'); a.button('Back').click(); sheet.locator('input').fill('An Oma'); sheet.get_by_role('button', name='Save').click(); a.page.locator('.office-editor').wait_for(state='detached', timeout=40000); assert len(names()) == 4 and 'Brief' in part('An Oma.docx'), names()  # The same name never replaces another file.
+    a.done()
 def early(pw):
     """Saving in the first moment must not store an empty document."""
-    a = App(pw); a.put('a.docx', sample('docx')); a.page.evaluate("openOfficeEditor(state.files[0])"); b = a.button('Save'); expect(b).to_be_enabled(timeout=40000); b.click()
-    expect(a.page.locator('.office-title span')).to_have_text(re.compile('^(Saved|Not saved)$'), timeout=40000)
-    if a.page.locator('.office-title span').inner_text() == 'Saved': assert 'Seminararbeit' in text(a.get('a-edited.docx'), 'word/document.xml')
+    a = App(pw); a.put('a.docx', sample('docx')); a.page.evaluate("openOfficeEditor(state.files[0])"); expect(a.page.locator('.office-editor[data-opened]')).to_have_count(1, timeout=40000); a.page.evaluate("()=>{document.querySelector('.office-editor')._save()}")
+    expect(a.page.locator('.office-title span')).to_have_text(re.compile('^(Saved.*|Not saved)$'), timeout=40000)
+    if a.page.locator('.office-title span').inner_text().startswith('Saved'): assert 'Seminararbeit' in text(a.get('a.docx'), 'word/document.xml')
     a.browser.close()
 
 def phone(pw):
@@ -235,9 +282,9 @@ def phone(pw):
     a = App(pw, phone=True); a.put('a.docx', sample('docx')); view = "document.querySelector('meta[name=viewport]').content"; before = a.page.evaluate(view); a.open('a.docx'); assert 'maximum-scale=1' in a.page.evaluate(view)
     small = a.inner().locator('body').evaluate("b=>[...b.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]')].filter(x=>parseFloat(getComputedStyle(x).fontSize)<16).map(x=>x.outerHTML.slice(0,120))"); assert not small, small[:5]
     if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/office-phone.png')
-    a.page.wait_for_timeout(1200); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap(); a.page.wait_for_timeout(400); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved', timeout=25000); assert 'HALLO' in text(a.get('a-edited.docx'), 'word/document.xml')
-    a.page.keyboard.type(' WELT'); a.back(); assert 'HALLO WELT' in text(a.get('a-edited.docx'), 'word/document.xml'); assert a.page.evaluate(view) == before; a.done()
+    a.page.wait_for_timeout(1200); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap(); a.page.wait_for_timeout(400); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved automatically', timeout=25000); assert 'HALLO' in text(a.get('a.docx'), 'word/document.xml')
+    a.page.keyboard.type(' WELT'); a.back(); assert 'HALLO WELT' in text(a.get('a.docx'), 'word/document.xml'); assert a.page.evaluate(view) == before; a.done()
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'western', 'phone', 'reading', 'toolbar', 'insert', 'sheetbar', 'sheets', 'slidebar', 'deck', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)
+        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'onefile', 'broken', 'western', 'phone', 'reading', 'toolbar', 'insert', 'sheetbar', 'sheets', 'slidebar', 'deck', 'focus', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)

@@ -35,7 +35,7 @@ button,.panel,.tool-card{transition:background-color .2s,color .2s,box-shadow .2
 .tool-group summary{min-height:60px}.tool-rows{border-top-color:var(--line)}.tool-group summary .tile-icon{margin:0}
 .file-icon{font-size:11px}.file-row{padding:12px 4px}.file-row:hover{background:none}
 .native-drop,.drop{border:1.5px dashed color-mix(in srgb,var(--ink) 18%,transparent);border-radius:26px}.drop-icon{border-radius:50%;width:56px;height:56px}
-.native-drop p,.drop p{font-size:14px}.native-field,.native-field-title{font-size:14px}.native-field input,.native-field select,.native-pick select,.library-bar select,.product-panel input,.product-panel select,.share-result input,#manage-fields input,#manage-fields select,.office-convert-panel select,.file-pages{border:0;border-radius:14px;background-color:var(--hover);min-height:44px;font-size:15px}
+.native-drop p,.drop p{font-size:14px}.native-field,.native-field-title{font-size:14px}.native-field input,.native-field select,.native-pick select,.library-bar select,.product-panel input,.product-panel select,.share-result input,.name-sheet input,#manage-fields input,#manage-fields select,.office-convert-panel select,.file-pages{border:0;border-radius:14px;background-color:var(--hover);min-height:44px;font-size:15px}
 .native-field input[type=range]{background:none;height:44px}.native-field input[type=checkbox],.native-field input[type=radio]{min-height:0;width:20px}
 .native-files,.native-config,.native-results,.native-page-preview,.scan-editor,.scan-finish{padding:20px!important;border-radius:26px}
 .native-list-head h3,.native-config h3,.native-results h3{font-family:var(--serif);font-size:19px;font-weight:600}
@@ -117,7 +117,7 @@ main>header{background:none;border:0}main>header:before{content:"";position:abso
 .page-find{max-width:none;margin:14px 0 0}.page-find input{height:44px;padding:0;-webkit-appearance:none;appearance:none}
 
 /* Home */
-.deck{display:flex;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:min(50vh,430px);margin:0 -36px;padding:14px calc(50% - 118px) 40px;outline-offset:-4px}.deck::-webkit-scrollbar{display:none}
+.deck{display:flex;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;height:min(50vh,430px);margin:0 -36px;padding:14px calc(50% - 118px) 40px;outline-offset:-4px}@media(hover:none){.deck:focus{outline:0}}.deck::-webkit-scrollbar{display:none}
 .deck-card{--w:236px;flex:none;width:var(--w);scroll-snap-align:center;display:grid;place-items:center;will-change:transform;transition:none}.deck-card:active:not(:disabled){transform:none}.deck-card .paper{max-height:min(43vh,350px);width:auto;height:min(43vh,350px);max-width:100%}.deck-card .paper.wide{width:100%;height:auto}.deck-card .paper.photo:not(.wide){height:min(37vh,300px)}
 .under{display:grid;justify-items:center;margin-top:-10px;gap:2px}.under>.acts{margin-top:16px;width:100%;max-width:420px}
 .under>*{animation:rise .4s cubic-bezier(.2,1.1,.4,1) both}@keyframes rise{from{opacity:0;transform:translateY(10px)}}
@@ -282,3 +282,6 @@ html:active-view-transition #document-preview[open]{animation:none}
 .office-editor::backdrop{background:var(--bg)}
 .code-picture{display:block;width:min(240px,70vw);height:auto;margin:6px auto 0;border-radius:12px;image-rendering:pixelated}.code-numbers{margin:12px 0;text-align:center;font:600 17px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.02em}.code-numbers p{max-width:18ch;margin:0 auto 10px}
 .code-warning{color:var(--accent);font-weight:600}:is(.code-sheet,.ask-sheet)>button,.link-body>button{width:100%;margin-top:8px;min-height:46px}.person-state:empty{display:none}.person-state .link{display:inline;min-height:32px}
+/* Nothing to save: the button only says so. */
+.office-save.is-saved:disabled{opacity:1;background:none;color:var(--muted);box-shadow:none;font-weight:500}
+.name-sheet input{width:100%;margin:4px 0 0;padding:0 16px}.name-sheet>button{width:100%;margin-top:8px}

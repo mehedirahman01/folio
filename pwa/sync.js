@@ -66,7 +66,7 @@ async function putSynced(path,blob,{expect=null,place,modified,entry}={}){
   const s=t.objectStore('files'),m=t.objectStore('meta'),cur=await reqResult(s.get(path)),all=await reqResult(m.get('cloud-files'))||{};
   if(entry){if(!all[entry]||all[entry].path!==path)return false;delete all[entry];await reqResult(m.put(all,'cloud-files'))}
   else if(expect===null?await taken(t,path):cur?.modified!==expect)return false;
-  await ensureFolders(t,path);const own=place||(cur?.place);await reqResult(s.put({path,...stored,modified:modified||Date.now()/1000,...(own?{place:own}:{})}));return true})
+  await ensureFolders(t,path);const own=place||(cur?.place);await reqResult(s.put({path,...stored,modified:modified||Date.now()/1000,...(own?{place:own}:{}),...(cur?.versions?{versions:cur.versions}:{})}));return true})
 }
 /* Finds a free name near the wanted one and moves a file or a Drive-only entry there. Returns the path, or '' if the file changed. */
 async function moveSynced(l,to){return tx(['files','folders','meta'],'readwrite',async t=>{
@@ -114,6 +114,18 @@ async function firstState(remote,L){
  return state
 }
 
+/* ---- files damaged by Folio 1.3 to 1.16 (see storage.js) ---- */
+const DAMAGED='2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881'; // the letter "x"
+const damagedThere=r=>r.hash===DAMAGED&&!/\.(txt|csv|md)$/i.test(r.path);
+/* Google Drive keeps earlier versions for about 30 days. The newest good one becomes the current one again. */
+async function reviveInDrive(token,r){
+ const at=driveApi+'/'+encodeURIComponent(r.id)+'/revisions',list=(await driveFetch(token,at+'?'+new URLSearchParams({fields:'revisions(id,modifiedTime,size)',pageSize:'1000'}))).revisions||[];
+ for(const v of list.filter(v=>Number(v.size)>1).sort((a,b)=>b.modifiedTime.localeCompare(a.modifiedTime))){
+  const b=await driveFetch(token,at+'/'+encodeURIComponent(v.id)+'?alt=media',{raw:true});if(b.size!==Number(v.size))continue;
+  await driveUpload(token,about(r.path,await sha(b)),typed(b,r.path),r.id);return true}
+ return false
+}
+
 /* ---- one round ---- */
 const hashes=new Map();
 async function localHash(rec){const key=rec.path+'|'+rec.blob.size+'|'+rec.modified;let h=hashes.get(key);if(!h){h=await sha(rec.blob);hashes.set(key,h)}return h}
@@ -134,15 +146,16 @@ async function syncPass(answer){
  const R=new Map(),twins=new Map(),byContent=new Map();for(const r of listed){const k=r.path+'\n'+r.hash;if(byContent.has(k))twins.set(r.id,byContent.get(k));else{byContent.set(k,r);R.set(r.id,r)}}
  // What is here.
  const L=new Map(),mine=Object.entries(await getMeta('cloud-files')||{}).filter(([,x])=>x.account===me),entries=new Map(mine.map(([id,x])=>[id,{...x,id}]));
- for(const rec of await listStore('files'))L.set(rec.path,{path:rec.path,hash:await localHash(rec),size:rec.blob.size,modified:rec.modified,place:rec.place});
+ for(const rec of await listStore('files')){const hash=await localHash(rec);L.set(rec.path,{path:rec.path,hash,size:rec.blob.size,modified:rec.modified,place:rec.place,damaged:hash===DAMAGED&&await isDamaged(rec)})}
  const key=syncKey(),state=await getMeta(key)||await firstState([...R.values()],L),links=state.links,save=()=>saveMeta(key,state);
  if(answer?.kind==='old'){for(const o of state.old){if(answer.choice!=='delete')continue;if(o.id){if(R.has(o.id)){await inTrash(token,o.id);R.delete(o.id);out.deleted++}}else{const l=L.get(o.path);if(l&&l.hash===o.hash&&await trashSynced(l)){L.delete(o.path);out.deleted++}}}state.old=[]}
  state.old=state.old.filter(o=>o.id?R.has(o.id):L.get(o.path)?.hash===o.hash);
  for(const [id,keep] of twins){if(links[id]){links[keep.id]??=links[id];delete links[id]}if(entries.has(id)){await changeCloudFiles(all=>{if(!all[keep.id])all[keep.id]=all[id];delete all[id]});out.again=true}}
+ for(const r of R.values())if(damagedThere(r)&&!state.lost?.[r.id]&&!heldPaths.has(r.path)){const back=await reviveInDrive(token,r).catch(e=>{if(e.status===403||e.status===404)return null;throw e});if(back)out.again=true;else if(back===false)(state.lost??={})[r.id]=true}
  await save();if(out.again)return {...out,total:R.size};
  const place=l=>placeOf(l.path,l.place,rules),jobs=[],dels=[],waiting=new Set(state.old.flatMap(o=>o.id||[])),waitingHere=new Set(state.old.flatMap(o=>o.id?[]:o.path));
  for(const id of twins.keys())jobs.push(()=>inTrash(token,id));
- const linkedPaths=new Set(Object.values(links).map(k=>k.path)),claimed=new Set(),problem=(path,why)=>out.problems.push({path,why});
+ const linkedPaths=new Set(Object.values(links).map(k=>k.path)),claimed=new Set(),strays=new Set([...L.values()].filter(x=>x.damaged&&!linkedPaths.has(x.path)).map(x=>x.path.split('.').pop().toLowerCase())),problem=(path,why)=>out.problems.push({path,why});
  const held=l=>l&&heldPaths.has(l.path);
 
  const upload=async(l,id='')=>{
@@ -164,8 +177,16 @@ async function syncPass(answer){
   if(l&&!l.id)claimed.add(l.path);
   if(!l&&!r){delete links[id];continue}
   if(!l&&state.gap){delete links[id];out.again=true;continue} // Deleted while sync was off: that was meant for this device only.
+  // Perhaps not deleted but damaged and then renamed: the good one stays in Drive and comes back.
+  if(!l&&strays.has(k.path.split('.').pop().toLowerCase())){delete links[id];out.again=true;continue}
   if(!l){if(r.hash===k.hash)dels.push({id,path:r.path,where:'drive',run:async()=>{await inTrash(token,id);delete links[id]},keep:()=>{delete links[id]}});else{delete links[id];out.again=true}continue}
   if(held(l))continue;
+  // A damaged file never goes to Drive. The good one from there takes its place.
+  if(l.damaged){
+   if(!r){delete links[id];claimed.delete(l.path);continue}
+   if(damagedThere(r)){problem(l.path,'damaged');continue}
+   jobs.push(async()=>{if(await fetchTo(r,l.path,{expect:l.modified,place:l.place})){links[id]={path:k.path,hash:r.hash};out.again=true}});continue
+  }
   if(!r){
    if(!l.id&&(l.hash!==k.hash||l.path!==k.path)){delete links[id];claimed.delete(l.path);continue} // changed here: it is uploaded again below
    dels.push({id,path:l.path,where:'here',run:async()=>{if(await trashSynced(l))delete links[id];else out.again=true},keep:async()=>{delete links[id];if(l.id)await inTrash(token,id,false)}});continue
@@ -228,6 +249,7 @@ async function syncPass(answer){
  const foreign=[];
  for(const l of L.values()){
   if(claimed.has(l.path)||waitingHere.has(l.path)||held(l)||place(l)==='device')continue;
+  if(l.damaged){problem(l.path,'damaged');continue}
   if(l.size>driveLimit){problem(l.path,'large');continue}
   // The answer is remembered for this account only: the first account's own choices for its files stay as they are.
   if(others.has(l.path)){if(answer?.kind==='foreign')(state.foreign??={})[l.path]=answer.choice==='add'?'add':'leave';const said=state.foreign?.[l.path];if(!said)foreign.push(l.path);if(said!=='add')continue}
