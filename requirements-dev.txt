@@ -1,0 +1,9 @@
+# For the tests only; Folio itself needs nothing but Python's standard library to build.
+playwright
+Pillow
+pypdf
+numpy
+python-docx
+python-pptx
+openpyxl
+selenium

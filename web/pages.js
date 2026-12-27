@@ -1,0 +1,176 @@
+/* Home, Files and Tools, and the panel that slides up from the bottom. The documents themselves are the interface. */
+const phone=matchMedia('(max-width:700px)');
+/* ---- the panel ---- */
+function openSheet(label,...nodes){
+ const d=el('dialog','sheet'),grab=el('div','sheet-grab'),shut=button('',()=>d.close(),'round');shut.append(icon('close'));shut.setAttribute('aria-label','Close');
+ grab.append(el('h2','',label),shut);d.setAttribute('aria-label',label);d.append(grab,...nodes);d.onclick=e=>{if(e.target===d)d.close()};d.addEventListener('close',()=>d.remove());
+ /* Pull the top edge down to close. */
+ let from=null,by=0;grab.onpointerdown=e=>{if(e.target.closest('button')||!phone.matches)return;from=e.clientY;by=0;grab.setPointerCapture(e.pointerId);d.style.transition='none'};
+ grab.onpointermove=e=>{if(from===null)return;by=Math.max(0,e.clientY-from);d.style.transform='translateY('+by+'px)'};
+ grab.onpointerup=grab.onpointercancel=()=>{if(from===null)return;from=null;d.style.transition='';if(by>90){d.style.transform='translateY(100%)';setTimeout(()=>d.close(),180)}else d.style.transform=''};
+ document.body.append(d);d.showModal();shut.blur();return d
+}
+function lineRow(ico,label,note,run){const b=button('',run,'line-row'),text=el('span');text.append(el('strong','',label));if(note)text.append(el('small','muted',note));b.append(icon(ico),text,icon('next','ic go'));return b}
+/* Runs an action after closing the panel it sits in. */
+const fromSheet=run=>e=>{e.currentTarget.closest('dialog')?.close();run()};
+/* ---- what fits a file ---- */
+function toolLine(id,label){const t=tools.find(t=>t[0]===id);return {ico:t[3],label:label||t[1],name:t[1],note:t[2],run:f=>openFileTool(f,id,t[1])}}
+function fitting(f){
+ const ext=extension(f);
+ if(ext==='pdf')return [toolLine('edit-pdf','Edit'),toolLine('compress-pdf','Smaller'),toolLine('sign-pdf','Sign'),toolLine('merge-pdf','Merge'),toolLine('organize-pdf','Pages'),toolLine('pdf-to-word','To Word'),toolLine('protect-pdf','Protect'),toolLine('ocr-pdf','Text')];
+ if(IMAGE_TYPES.has(ext))return [{ico:'person',label:'ID photo',name:'Official photo',note:'Passport and visa sizes',run:openOfficialPhoto},{ico:'image',label:'Edit',name:'Edit photo',note:'Crop, light and size',run:f=>openPhotoEditor(f)},{ico:'layers',label:'Background',name:'Change background',note:'Clear, coloured or blurred',run:f=>openPhotoEditor(f,'background')},toolLine('image-to-pdf','To PDF')];
+ const list=[];if(canEditOffice(f))list.push({ico:'pen',label:'Edit',name:'Edit',note:'Word, Excel and PowerPoint files',run:f=>openOfficeEditor(f)});
+ if(OFFICE_CONVERT_TYPES.has(ext)){const id=Object.keys(OFFICE_GROUPS).find(id=>OFFICE_GROUPS[id].includes(ext));if(id)list.push(toolLine(id,'To PDF'))}return list
+}
+const shareFile=async f=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}};
+function toggleFavourite(f){favs.has(f.path)?favs.delete(f.path):favs.add(f.path);localStorage.setItem('folio-favorites',JSON.stringify([...favs]));render()}
+/* Everything that can be done with one file. */
+function fileSheet(f){
+ const act=run=>fromSheet(()=>{closePreview();run(f)}),head=el('div','sheet-file'),text=el('span');text.append(nameLine(f.name),el('small','muted',size(f.size)+' · '+fileDay(f)));head.append(paper(f),text);
+ const work=el('div','line-list'),keep=el('div','line-list');for(const t of fitting(f))work.append(lineRow(t.ico,t.name,t.note,act(t.run)));
+ keep.append(lineRow('share','Share','Apps, Drive link or another Folio user',act(shareFile)),lineRow('download','Download','',act(downloadFile)),lineRow('star',favs.has(f.path)?'Remove from favorites':'Add to favorites','',act(toggleFavourite)),
+  lineRow('pen','Rename','',act(f=>managePrompt(f,'rename'))),lineRow('folder','Move to folder','',act(f=>managePrompt(f,'move'))),lineRow('layers','Duplicate','',act(f=>manageFile(f,'duplicate'))),...(state.sync?[lineRow(PLACES[f.place||'synced'][0],'Where to keep it',PLACES[f.place||'synced'][1],act(placeSheet))]:[]),lineRow('trash','Delete',state.sync&&f.place!=='device'?'Goes to the trash, on all devices':'Goes to the trash first',act(trashFile)));
+ openSheet('Actions',head,...(work.childElementCount?[work]:[]),el('h3','','File'),keep)
+}
+function actionCircles(f,last){
+ const box=el('div','acts'),add=(ico,label,run)=>{const b=button('',run,''),c=el('span');c.append(icon(ico));b.append(c,label);box.append(b)},fits=fitting(f).slice(0,3);
+ for(const t of fits)add(t.ico,t.label,()=>{closePreview();t.run(f)});
+ if(fits.length<3)add('share','Share',()=>shareFile(f));if(fits.length<2)add('download','Download',()=>downloadFile(f));if(!fits.length)add('eye','Open',()=>openPreview(f));
+ add('more','More',last||(()=>fileSheet(f)));return box
+}
+/* One line, shortened before the ending so the file type stays visible. */
+function nameLine(name){const n=el('span','name-line'),k=Math.max(0,name.length-9);n.title=name;n.append(el('span','',name.slice(0,k)),el('span','',name.slice(k)));return n}
+function fileDay(f){
+ const d=new Date(f.modified*1000),days=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5);
+ return days===0?'Today':days===1?'Yesterday':d.toLocaleDateString('en-GB',{day:'numeric',month:'long',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})
+}
+/* A page title with its buttons beside it. */
+function pageTitle(name,...actions){const top=el('div','page-top');top.append(el('h1','heading',name),...actions);content.append(top)}
+function roundButton(ico,label,run){const b=button('',run,'round');b.append(icon(ico));b.setAttribute('aria-label',label);b.title=label;return b}
+/* Back is an arrow on a phone and an arrow with its word on a computer. */
+function backButton(run){const b=button('',run);b.classList.add('back-button');b.append(icon('back'),el('span','wide-only','Back'));b.setAttribute('aria-label','← Back');return b}
+const addButton=()=>{const b=button('',()=>$('#import-input').click(),'primary pill');b.append(icon('plus'),'Add');b.setAttribute('aria-label','Add files');return b};
+/* ---- Home ---- */
+let deckPath='';
+function drawHome(){
+ pageTitle('Folio',roundButton('search','Search',()=>{show('tools');$('#page-find')?.focus()}),addButton());
+ const files=state.files.slice(0,8);
+ if(!files.length){
+  const start=el('div','first-run'),pile=el('div','first-pile'),row=el('div','buttons');for(let i=0;i<3;i++)pile.append(el('span','paper'));pile.lastChild.append(icon('plus'));
+  const add=button('Add your first file',()=>$('#import-input').click(),'primary');row.append(add,button('Scan a page',()=>show('scan'),'secondary'));start.append(pile,el('h2','','Your documents will lie here'),el('p','muted','PDFs, photos, Word, Excel and PowerPoint. They stay on this device.'),row);pile.onclick=()=>add.click();content.append(start)
+ }else{const deck=el('div','deck'),under=el('div','under');content.append(deck,under);fillDeck(deck,under,files)}
+ const head=button(pinMode?'Done':'Customize',()=>{pinMode=!pinMode;render()},'link');section('Your tools',head);
+ if(pinMode){content.append(el('p','muted','Tap the stars to choose up to eight tools.'));grid(mainTools);return}
+ const box=el('div','acts pinned');for(const t of lookup(pins)){const b=button('',()=>openTool(t[0],t[1]),''),c=el('span');c.append(icon(t[3]));b.append(c,t[1]);box.append(b)}content.append(box);
+ if(!pins.length)content.append(el('p','muted','Choose your favorite tools with Customize.'))
+ const report=el('div','panel line-rows home-report');report.append(reportRow());content.append(report)
+}
+/* The sheet in the middle is large, its neighbours step back. */
+function fillDeck(deck,under,files){
+ deck.tabIndex=0;deck.setAttribute('aria-label','Recent files');let middle=-1,asked=0;
+ const cards=files.map((f,i)=>{const b=button('',()=>{if(i===middle)openFile(f,b);else centre(i)},'deck-card');b.setAttribute('aria-label','Open '+f.name);b.append(paper(f));deck.append(b);return b});
+ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,place=i=>cards[i].offsetLeft-deck.offsetLeft+cards[i].offsetWidth/2-deck.clientWidth/2,centre=i=>deck.scrollTo({left:place(i),behavior:calm?'auto':'smooth'});
+ const settle=()=>{
+  asked=0;if(!deck.isConnected)return;const c=deck.scrollLeft+deck.clientWidth/2;let best=0,near=1e9;
+  cards.forEach((e,i)=>{const x=(e.offsetLeft-deck.offsetLeft+e.offsetWidth/2-c)/e.offsetWidth,n=Math.min(1,Math.abs(x));if(Math.abs(x)<near){near=Math.abs(x);best=i}
+   if(!calm)e.style.transform=`translateX(${-x*7}%) scale(${1-n*.17}) rotate(${Math.max(-1,Math.min(1,x))*2.2}deg)`;e.style.zIndex=10-Math.round(Math.abs(x)*2);e.style.opacity=1-n*.28});
+  if(best!==middle){middle=best;const f=files[best];deckPath=f.path;const name=nameLine(f.name);name.classList.add('big');under.replaceChildren(name,el('span','muted',fileDay(f)+', '+size(f.size)),actionCircles(f))}
+ };
+ deck.onscroll=()=>{asked||=requestAnimationFrame(settle)};deck.onkeydown=e=>{const by=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(by&&cards[middle+by]){e.preventDefault();centre(middle+by)}};
+ deck.scrollLeft=place(Math.max(0,files.findIndex(f=>f.path===deckPath)));settle();new ResizeObserver((_,o)=>{if(!deck.isConnected)return o.disconnect();if(middle>=0){deck.scrollLeft=place(middle);settle()}}).observe(deck)
+}
+/* ---- a search field inside a page ---- */
+function pageFind(placeholder,draw){
+ const box=el('label','search page-find'),input=el('input'),list=el('div','page-list');input.type='search';input.id='page-find';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);input.autocomplete='off';input.value=pageQuery;
+ input.oninput=()=>{pageQuery=input.value;list.replaceChildren();draw(list,pageQuery.trim())};box.append(icon('search'),input);content.append(box,list);draw(list,pageQuery.trim())
+}
+let pageQuery='';
+/* ---- Files ---- */
+function drawFiles(){
+ pageTitle('Files',roundButton('more','View and folders',filesSheet),addButton());content.append(syncLine());pageFind('Search your files',(list,q)=>{
+  const found=q?state.files.filter(f=>f.path.toLowerCase().includes(q.toLowerCase())):state.files.filter(f=>(!folder||f.path.startsWith(folder+'/'))&&(!onlyFavorites||favs.has(f.path)));
+  if(!q){const chips=el('div','chips'),chip=(label,on,run)=>{const b=button(label,run,'chip');b.setAttribute('aria-pressed',String(on));chips.append(b)};
+   if(folder)chip('↑ '+(folder.split('/').slice(0,-1).pop()||'All files'),false,()=>{folder=folder.split('/').slice(0,-1).join('/');render()});
+   chip(folder?folder.split('/').pop():'All',!onlyFavorites,()=>{onlyFavorites=false;render()});if(favs.size||onlyFavorites)chip('Favorites',onlyFavorites,()=>{onlyFavorites=!onlyFavorites;render()});
+   for(const f of state.folders.filter(f=>folder?f.startsWith(folder+'/')&&!f.slice(folder.length+1).includes('/'):!f.includes('/')))chip('▤ '+f.split('/').pop(),false,()=>{folder=f;render()});if(chips.childElementCount>1)list.append(chips)}
+  if(sortBy==='name')found.sort((a,b)=>a.name.localeCompare(b.name));if(sortBy==='size')found.sort((a,b)=>b.size-a.size);
+  if(q&&!found.length){list.append(el('p','muted centre','No file with that name.'));return}
+  fileList(found,list)
+ });
+ if(touchOnly)return;const drop=el('div','drop');drop.append(el('h3','','Drop files here'),el('p','',!state.sync?'Files stay in this browser until you turn on sync.':state.syncMode==='chosen'?'New files stay on this device until you choose to sync them.':'New files sync with your other devices.'));drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag-over')};drop.ondragleave=()=>drop.classList.remove('drag-over');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag-over');importFiles([...e.dataTransfer.files])};content.append(drop)
+}
+function filesSheet(){
+ const pick=(label,value,options,change)=>{const s=el('div','segmented wide');s.setAttribute('role','group');s.setAttribute('aria-label',label);for(const [v,text] of options){const b=button(text,()=>{change(v);[...s.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()},'');b.setAttribute('aria-pressed',String(v===value));s.append(b)}return s};
+ const rows=el('div','line-list');rows.append(lineRow('folder','New folder',folder?'Inside '+folder:'',fromSheet(async()=>{const name=prompt('Folder name');if(!name)return;if(/[\\/]/.test(name))return toast('Use a single folder name');try{await request('/workspace-api/folder?path='+encodeURIComponent((folder?folder+'/':'')+name));await refresh()}catch(e){toast(e.message)}})),
+  ...(folder&&state.sync?[lineRow('cloud','Where to keep this folder',folder.split('/').pop(),fromSheet(()=>placeSheet(folder)))]:[]),
+  lineRow('star','Favorites only',onlyFavorites?'On':'Off',fromSheet(()=>{onlyFavorites=!onlyFavorites;render()})),lineRow('trash','Trash','Restore deleted files',fromSheet(showTrash)));
+ openSheet('Files',el('h3','','Sort by'),pick('Sort by',sortBy,[['recent','Newest'],['name','Name'],['size','Size']],v=>sortBy=v),el('h3','','Show as'),pick('Show as',docView,[['grid','Pages'],['list','List']],v=>{docView=v;localStorage.setItem('folio-doc-view',v)}),rows)
+}
+function emptyFiles(box){const d=el('div','empty');d.append(icon('folder'),el('h3','','No documents here yet'),el('p','','Add a file or scan a page to get started.'),button('Add files',()=>$('#import-input').click(),'primary'));box.append(d)}
+function fileList(files,box=content){
+ if(!files.length){emptyFiles(box);return}
+ if(docView==='grid'){
+  const shelf=el('div','shelf');for(const f of files){const item=el('div','shelf-item'),open=button('',()=>openFile(f,open),'shelf-open'),hold=el('span','shelf-hold'),dots=button('',()=>fileSheet(f),'round bare');hold.append(paper(f));if(favs.has(f.path))hold.append(el('i','shelf-star','★'));const where=placeMark(f);if(where)hold.append(where);open.append(hold,el('span','two-lines',f.name),el('small','muted',fileDay(f)));open.setAttribute('aria-label','Open '+f.name);dots.append(icon('more'));dots.setAttribute('aria-label','Actions for '+f.name);item.append(open,dots);shelf.append(item)}box.append(shelf);return
+ }
+ const list=el('div','file-lines');for(const f of files){const row=el('div','file-line'),open=button('',()=>openFile(f,open),'file-line-open'),mini=el('span','mini'),text=el('span');mini.append(paper(f));const where=placeMark(f);text.append(el('strong','',f.name),el('small','muted',(where?where.title+' · ':'')+(f.path.includes('/')?f.path.split('/').slice(0,-1).join('/')+' · ':'')+fileDay(f)+' · '+size(f.size)));open.append(mini,text);open.setAttribute('aria-label','Open '+f.name);const bin=roundButton('trash','Delete '+f.name,()=>trashFile(f)),dots=roundButton('more','Actions for '+f.name,()=>fileSheet(f));for(const b of [bin,dots])b.classList.add('bare');row.append(open,bin,dots);list.append(row)}box.append(list)
+}
+/* ---- Tools ---- */
+/* Related tools share one entry; it opens a panel with a short list. */
+const TOOL_SETS={
+ pages:['Organize pages','Reorder, split, rotate, delete','organize',['organize-pdf','split-pdf','delete-pages','rotate-pdf','crop-pdf','n-up-pdf','page-numbers']],
+ lock:['Protect and unlock','Add or remove a password','lock',['protect-pdf','unlock-pdf']],
+ toPdf:['Convert to PDF','Word, Excel, photos and 25 more types','file',['word-to-pdf','excel-to-pdf','powerpoint-to-pdf','image-to-pdf'],'Convert to PDF'],
+ fromPdf:['Convert from PDF','To Word, images or Excel','convert',['pdf-to-word','pdf-to-jpg','pdf-to-excel','pdf-to-text']]
+};
+const TOOL_GROUPS=[
+ ['PDF',['edit-pdf','sign-pdf','form-filler','merge-pdf','=pages','compress-pdf','=lock','ocr-pdf','deskew-pdf','add-watermark']],
+ ['Convert',['=toPdf','=fromPdf']],
+ ['Word, Excel and PowerPoint',['office-edit']],
+ ['Photos',['photo-official','photo-edit','photo-background','photo-resize']]
+];
+const rowFor=id=>{if(id[0]==='='){const [name,note,ico]=TOOL_SETS[id.slice(1)];return lineRow(ico,name,note,()=>setSheet(id.slice(1)))}const t=tools.find(t=>t[0]===id);return lineRow(t[3],t[1],t[2],()=>openTool(id,t[1]))};
+function setSheet(key){
+ const [name,,,ids,group]=TOOL_SETS[key],rows=el('div','line-list');for(const t of lookup(ids))rows.append(lineRow(t[3],t[1],t[2],fromSheet(()=>openTool(t[0],t[1]))));
+ openSheet(name,rows,...(group?[el('h3','','Other types'),toolNames(toolDirectory.find(g=>g[0]===group)[1],n=>n.replace(/ to PDF$/,''))]:[]))
+}
+function toolNames(rows,short=n=>n){const box=el('div','tool-names');for(const [id,name,note] of rows){const b=button(short(name),fromSheet(()=>openTool(id,name)),'');b.title=note;b.dataset.tool=id;b.setAttribute('aria-label',name);box.append(b)}return box}
+const moreGroups=()=>toolDirectory.filter(g=>g[0]!=='Convert to PDF');
+function toolHits(list,q){
+ const found=findTools(q,14);if(!found.length){list.append(el('p','muted centre','Nothing found. Try other words, for example “make a PDF smaller” or “Fotos in PDF”.'));return}
+ const rows=el('div','line-list');for(const t of found)rows.append(lineRow(t.icon,t.label,t.note,t.run));list.append(rows);
+ const docs=state.files.filter(f=>f.path.toLowerCase().includes(q.toLowerCase())).slice(0,6);if(docs.length){list.append(el('h2','list-title','Files'));const save=docView;docView='list';fileList(docs,list);docView=save}
+}
+function drawTools(){
+ pageTitle('Tools');pageFind('Try “Word to PDF”',(list,q)=>{
+  if(q){toolHits(list,q);return}
+  const recent=lookup(recentTools.slice(0,4));if(recent.length){list.append(el('h2','list-title','Recently used'));const box=el('div','acts pinned');for(const t of recent){const b=button('',()=>openTool(t[0],t[1]),''),c=el('span');c.append(icon(t[3]));b.append(c,t[1]);box.append(b)}list.append(box)}
+  const wall=el('div','tool-wall');for(const [name,ids] of TOOL_GROUPS){const part=el('section'),rows=el('div','line-list');for(const id of ids)rows.append(rowFor(id));if(ids.includes('office-edit'))for(const [ext,label] of OFFICE_NEW)rows.append(lineRow('plus',label,'',()=>newOfficeDocument(ext)));part.append(el('h2','list-title',name),rows);wall.append(part)}
+  const rest=el('section'),rows=el('div','line-list'),n=moreGroups().reduce((a,g)=>a+g[1].length,0);rows.append(lineRow('more','More tools',n+' for special jobs',()=>show('more')));rest.append(el('h2','list-title','Everything else'),rows);wall.append(rest);list.append(wall)
+ })
+}
+function drawMoreTools(){
+ const back=roundButton('back','Back',()=>show('tools',true)),top=el('div','page-top sub-page');top.append(back,el('h1','heading','More tools'));content.append(top);
+ pageFind('Search all tools',(list,q)=>{
+  if(q){toolHits(list,q);return}
+  const box=el('div','kinds');for(const [name,rows] of moreGroups()){const b=button('',()=>openSheet(name,toolNames(rows)),'');b.append(icon(groupIcons[name]),el('strong','',name),el('small','muted',rows.length+' tools'));box.append(b)}list.append(box)
+ })
+}
+/* ---- Movement ---- */
+/* Opening a file lets its sheet grow into place, and closing it lets it return. Browsers without view transitions, and
+   people who asked for less motion, get a plain change. */
+let openedFrom=null,moving=null;
+const mayMove=()=>document.startViewTransition&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sheetIn=box=>box?.isConnected?box.querySelector('.paper'):null,inView=e=>{if(!e)return false;const r=e.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
+function travel(change,before,after){
+ moving?.skipTransition();if(before)before.style.viewTransitionName='doc';let arrived=null;
+ const v=moving=document.startViewTransition(async()=>{if(before)before.style.viewTransitionName='';await change();arrived=after();if(arrived)arrived.style.viewTransitionName='doc'});
+ v.ready.catch(()=>{});v.updateCallbackDone.catch(()=>{});v.finished.catch(()=>{}).finally(()=>{if(arrived)arrived.style.viewTransitionName='';if(moving===v)moving=null})
+}
+function openFile(f,box){
+ openedFrom=box;const from=sheetIn(box);if(!mayMove()||!inView(from)){openPreview(f);return}
+ travel(async()=>{openPreview(f);await Promise.race([coverFor(f).then(()=>new Promise(r=>setTimeout(r,30))),new Promise(r=>setTimeout(r,160))])},from,()=>document.querySelector('#preview-stage .stage-paper,#preview-stage canvas'))
+}
+function leaveFile(){
+ const back=sheetIn(openedFrom),from=document.querySelector('#preview-stage :is(.stage-paper,canvas,.image-preview)');openedFrom=null;
+ if(!mayMove()||!inView(back)||!from){closePreview();return}travel(()=>closePreview(),from,()=>back)
+}

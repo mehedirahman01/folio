@@ -1,0 +1,31 @@
+# Your own project address and contact details; start from cloud-config.example.json
+cloud-config.json
+.env
+.env.*
+
+# Signing keys never belong in the repository
+*.keystore
+*.jks
+*.p12
+password.txt
+client_secret*.json
+
+# Built sites and downloaded engines
+dist-web*/
+/parts/
+/engine/
+/office-editor/
+/photo-engine/
+/apps-out/
+*.zip
+*.apk
+*.exe
+
+# Tools
+.wrangler/
+supabase/.temp/
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

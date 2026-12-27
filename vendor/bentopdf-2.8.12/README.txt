@@ -1,0 +1,1 @@
+Unmodified files from https://github.com/alam00000/bentopdf tag v2.8.12 (commit f1d685bcf607c904f0c6fb385e8048974a2bc8b0), public/workers and public/images. AGPL-3.0; see UPSTREAM-BENTOPDF-LICENSE.txt.

@@ -1,0 +1,3 @@
+scanic 2.0.0 and scanic-ml 0.3.0 (https://github.com/marquaye/scanic), MIT, unmodified files.
+Network architecture: DocCornerNet (https://github.com/mapo80/DocCornerNet-CoordClass), MIT.
+Only the single-threaded builds are included.

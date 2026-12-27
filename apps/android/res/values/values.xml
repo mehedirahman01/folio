@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#f6f6f7</color>
+    <color name="icon">#202020</color>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://foliospace.pages.dev\"}}]</string>
+    <style name="Start" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar"><item name="android:windowBackground">@drawable/start</item><item name="android:statusBarColor">@color/ground</item><item name="android:windowLightStatusBar">true</item></style>
+</resources>

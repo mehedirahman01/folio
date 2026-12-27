@@ -1,0 +1,62 @@
+/* Folio's look for the bundled BentoPDF tool pages. Page canvases and engine behaviour are untouched.
+   Upstream credit, license and source links are in Offline & install > About Folio. */
+:root{color-scheme:dark;--f-bg:#0c0c0e;--f-panel:#1b1b1f;--f-raise:#29292f;--f-line:#303037;--f-ink:#f5f5f6;--f-muted:#a2a2ac;--f-accent:#ff8067;--f-primary:#c93a22;--f-primary-ink:#fff;--f-note:#26262b}
+.folio-light{color-scheme:light;--f-bg:#ebebee;--f-panel:#fff;--f-raise:#f1f1f3;--f-line:#e0e0e4;--f-ink:#131316;--f-muted:#5e5e68;--f-accent:#b8321c;--f-primary:#c93a22;--f-primary-ink:#fff;--f-note:#f1f1f3}
+html body{font-family:-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif!important;background:var(--f-bg)!important;color:var(--f-ink)}
+/* Folio already shows the title, a back button and navigation around the tool. */
+.folio-embedded :is(nav[data-simple-nav],[id^=back-to-tools],#app #back-btn,[data-bentopdf-breadcrumb],body>footer),.folio-embedded #tool-uploader>h1,#tool-landing,[data-bentopdf-breadcrumb]{display:none!important}
+.folio-embedded #uploader{padding:22px 16px 40px!important;min-height:0!important}
+.folio-embedded #tool-uploader{max-width:980px!important}
+nav[data-simple-nav]{background:var(--f-panel)!important;border-color:var(--f-line)!important}#nav-logo{border-radius:8px}
+#tool-uploader{border-radius:14px!important;box-shadow:0 6px 24px #19191e0b!important}
+:is(.bg-gray-900,.bg-gray-900\/50,.bg-gray-900\/80,.bg-gray-900\/60){background-color:var(--f-bg)!important}
+:is(.bg-gray-800,.bg-gray-800\/95,.bg-gray-800\/50){background-color:var(--f-panel)!important}
+:is(.bg-gray-700,.bg-gray-700\/50,.bg-gray-600,.hover\:bg-gray-700:hover,.hover\:bg-gray-750:hover){background-color:var(--f-raise)!important}
+:is(.hover\:bg-gray-600:hover,.hover\:bg-gray-500:hover){background-color:var(--f-line)!important}
+:is(.border-gray-700,.border-gray-600,.border-gray-600\/50,.border-gray-500){border-color:var(--f-line)!important}
+:is(.text-white,.text-gray-200,.text-gray-300,.hover\:text-white:hover){color:var(--f-ink)!important}
+:is(.text-gray-400,.text-gray-500){color:var(--f-muted)!important}
+:is(.text-indigo-300,.text-indigo-400,.text-indigo-500,.text-indigo-600,.text-blue-400,.hover\:text-indigo-300:hover,.hover\:text-indigo-400:hover){color:var(--f-accent)!important}
+:is(.border-indigo-500,.border-indigo-600,.hover\:border-indigo-500:hover){border-color:var(--f-accent)!important}
+:is(.bg-indigo-500\/20,.bg-indigo-500\/10,.bg-blue-900\/20,.bg-blue-900\/30){background-color:var(--f-note)!important}.border-blue-700\/50{border-color:var(--f-line)!important}:is(.text-blue-300,.text-blue-200){color:var(--f-ink)!important}
+:is(.btn-gradient,.bg-indigo-600,.bg-indigo-500,.bg-indigo-700):not(input){background:var(--f-primary)!important;color:var(--f-primary-ink)!important;box-shadow:none!important}
+:is(.btn-gradient,.bg-indigo-600,.bg-indigo-500):not(input) *{color:var(--f-primary-ink)!important}
+:is(.btn-gradient,.bg-indigo-600,.bg-indigo-500):not(:disabled):hover{opacity:.88}
+:is(.bg-red-500,.bg-red-600,.bg-red-700,.bg-green-600,.bg-blue-500,.bg-blue-600):is(.text-white),:is(.bg-red-500,.bg-red-600,.bg-green-600) .text-white{color:#fff!important}
+#loader-modal>div,#alert-modal>div,#warning-modal>div{border-radius:14px!important}:is(#loader-modal,#alert-modal).bg-gray-900{background:#0008!important}
+input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea{color:var(--f-ink)}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--f-accent)}
+.focus\:ring-indigo-500:focus{--tw-ring-color:var(--f-accent)!important}
+#text-editor-app{--ecbg:var(--f-bg);--ecpanel:var(--f-panel);--ecpanel2:var(--f-raise);--ecline:var(--f-line);--ectext:var(--f-ink);--ecmuted:var(--f-muted);--ecaccent:#c93a22;--ecstage:var(--f-raise)}
+/* Notes keep their meaning through colour, but stay readable on both backgrounds. */
+.folio-light{--f-amber:#8a5a00;--f-green:#1f7a4d;--f-red:#c0353b}:root:not(.folio-light){--f-amber:#f1cc7a;--f-green:#7fd3a4;--f-red:#ff9a9a}
+:is([class*="bg-amber-900"],[class*="bg-yellow-900"],[class*="bg-yellow-500\/"]){background-color:color-mix(in srgb,var(--f-amber) 10%,var(--f-panel))!important;border-color:color-mix(in srgb,var(--f-amber) 35%,var(--f-panel))!important}
+:is([class*="bg-green-900"]){background-color:color-mix(in srgb,var(--f-green) 10%,var(--f-panel))!important}:is([class*="bg-red-900"]){background-color:color-mix(in srgb,var(--f-red) 10%,var(--f-panel))!important}
+:is([class*="text-amber-"],[class*="text-yellow-"]){color:var(--f-amber)!important}:is([class*="text-green-"]){color:var(--f-green)!important}:is([class*="text-red-"]){color:var(--f-red)!important}
+.btn-gradient.text-white,.bg-indigo-600.text-white,.bg-indigo-500.text-white{color:var(--f-primary-ink)!important}
+#text-editor-app :is(.btn,button).on,#text-editor-app :is(.btn,button).on *{color:#fff!important}
+.md-editor-btn-secondary{background:var(--f-panel)!important;border-color:var(--f-line)!important;color:var(--f-ink)!important}.md-editor-btn-primary{background:var(--f-primary)!important;color:var(--f-primary-ink)!important}
+/* Bookmark editor panels are always white upstream. */
+#app .bg-white{background:var(--f-panel)!important;color:var(--f-ink)}#app :is(.bg-gray-50,.bg-gray-100,[class*="from-gray-100"]){background:var(--f-raise)!important}#app :is(.text-gray-900,.text-gray-800,.text-gray-700,.text-gray-600){color:var(--f-ink)!important}#app :is(.border-gray-200,.border-gray-300){border-color:var(--f-line)!important}#app :is(input,select):not([type=checkbox]){background-color:var(--f-panel)}
+.md-editor-main,.md-editor-pane-header{border-color:var(--f-line)!important}.md-editor-pane-header{background:var(--f-raise)!important;color:var(--f-muted)!important}.md-editor-pane:has(.md-editor-textarea),.md-editor-textarea{background:var(--f-panel)!important;color:var(--f-ink)!important}
+#stamp-viewer-container{background:var(--f-raise)!important}
+/* Once a document is open in the full editor, give it the whole screen. */
+.folio-embedded #uploader:has(#embed-pdf-wrapper:not(.hidden)){padding:0!important}
+.folio-embedded #tool-uploader:has(>#embed-pdf-wrapper:not(.hidden)){max-width:none!important;padding:0!important;border:0!important;border-radius:0!important}
+.folio-embedded #tool-uploader:has(>#embed-pdf-wrapper:not(.hidden))>:is(p,#drop-zone,#file-display-area){display:none!important}
+.folio-embedded #embed-pdf-wrapper:not(.hidden){margin:0!important}#download-edited-pdf{width:calc(100% - 24px)!important;margin:12px!important}
+.folio-embedded #embed-pdf-container{height:calc(100dvh - 2px)!important;border:0!important;border-radius:0!important}
+.folio-embedded #embed-pdf-wrapper:has(#download-edited-pdf:not(.hidden)) #embed-pdf-container{height:calc(100dvh - 74px)!important}
+@media(max-width:700px){.folio-embedded #tool-uploader{padding:18px 16px!important}input,select,textarea{font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* Phones have no way to drop a file onto a page. */
+@media(hover:none) and (pointer:coarse){[data-i18n="upload.orDragAndDrop"],[data-i18n="tools:editBookmarks.orDragHere"]{display:none!important}}
+
+@media(pointer:coarse){input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px!important}}
+
+/* Rounder, calmer shapes, like the rest of Folio. */
+.folio-embedded #tool-uploader{border:0!important;border-radius:26px!important;box-shadow:none!important}
+.folio-embedded #drop-zone{border-radius:22px!important;border-width:1.5px!important}
+.folio-embedded :is(.btn-gradient,button.bg-indigo-600,button.bg-indigo-500):not(input){border-radius:27px!important;min-height:50px}
+.folio-embedded #tool-uploader :is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){border-radius:14px!important}
+#loader-modal>div,#alert-modal>div,#warning-modal>div{border-radius:26px!important}

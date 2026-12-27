@@ -1,0 +1,9 @@
+{
+  "url": "https://YOUR-PROJECT-REF.supabase.co",
+  "anon_key": "YOUR-PUBLIC-PUBLISHABLE-OR-ANON-KEY",
+  "email_signup": false,
+  "google_client_id": "",
+  "google_verification": "",
+  "operator": "",
+  "contact": ""
+}

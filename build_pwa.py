@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Build a static, root-origin Folio installation using the pinned existing BentoPDF engine."""
+import argparse, hashlib, json, shutil, tempfile, zipfile, re
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+EXPECTED="6a8dde12dde0feb834a2bcd3d8d2f63eeda784fa3644b20a8b904a0d43c67334"
+p=argparse.ArgumentParser()
+p.add_argument('--engine',type=Path,help='Existing Folio v1.0 or v1.1 installed engine directory')
+p.add_argument('--archive',type=Path,help='Original verified BentoPDF 2.8.12 dist-simple ZIP instead of installed folder')
+p.add_argument('--office-editor',type=Path,help='Office editor prepared by tools/office_editor.py');p.add_argument('--photo-engine',type=Path,help='Photo engine collected by tools/photo_engine.py');p.add_argument('--apps',type=Path,help='Folder with Folio.exe and Folio.apk from tools/build_apps.sh');p.add_argument('--out',type=Path,default=ROOT/'dist-web')
+p.add_argument('--cloud-config',type=Path,help='Optional public Supabase URL and anon/publishable key')
+p.add_argument('--label',help='Mark a preview: this text is shown on every Folio page and search engines are asked to stay away')
+a=p.parse_args()
+out=a.out.resolve()
+if out.exists():raise SystemExit('Choose a new empty output directory (will not overwrite an existing deployment).')
+if bool(a.engine)==bool(a.archive):raise SystemExit('Provide exactly one --engine or --archive.')
+temp=None
+if a.archive:
+ h=hashlib.sha256()
+ with a.archive.open('rb') as f:
+  for b in iter(lambda:f.read(1024*1024),b''):h.update(b)
+ if h.hexdigest()!=EXPECTED:raise SystemExit('Pinned archive checksum mismatch')
+ temp=tempfile.TemporaryDirectory();engine=Path(temp.name)
+ with zipfile.ZipFile(a.archive) as z:
+  for info in z.infolist():
+   if not (engine/info.filename).resolve().is_relative_to(engine.resolve()) or (info.external_attr>>16)&0o170000==0o120000:raise SystemExit('Unsafe archive')
+  z.extractall(engine)
+else:engine=a.engine.resolve()
+for f in ['assets/es-CPD-7Unk.js','assets/compress-D35sJ7VD.js','assets/jszip.min-BJikmfrD.js','pdfjs-viewer/pdf.mjs','index.html']:
+ if not (engine/f).is_file():raise SystemExit('Missing pinned engine asset: '+f)
+out.mkdir(parents=True)
+# Copy only required engine subtrees and top-level upstream English tools.
+shutil.copytree(ROOT/'web',out/'workspace',ignore=shutil.ignore_patterns('privacy.html','landing.html'))
+for f in (ROOT/'pwa').glob('*.js'):
+ if f.name!='sw-template.js':shutil.copy2(f,out/'workspace'/f.name)
+for folder in ['assets','pdfjs-viewer']:
+ shutil.copytree(engine/folder,out/folder)
+for file in engine.iterdir():
+ if file.is_file() and file.suffix.lower() in ('.html','.js','.wasm','.icc','.json','.png','.ico','.svg','.webp','.txt') and file.name not in ('sw.js','index.html','manifest.json','cloud-config.json'):
+  shutil.copy2(file,out/file.name)
+# Upstream tool pages are optional advanced screens, preserve attribution.
+shutil.copy2(engine/'index.html',out/'toolkit.html')
+for file in out.glob('*.html'):
+ text=file.read_text(encoding='utf-8')
+ text=re.sub(r'<script src="/assets/language-redirect[^>]*></script>','',text) # Only English pages are bundled.
+ if '<head>' in text:text=text.replace('<head>','<head><script src="/workspace/bridge.js"></script>',1)
+ file.write_text(text,encoding='utf-8')
+(out/'404.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found · Folio</title><style>body{font:16px system-ui;display:grid;place-content:center;min-height:90vh;text-align:center;color-scheme:light dark}</style><h1>Page not found</h1><p><a href="/workspace/">Open Folio</a></p></html>')
+conf=json.loads(a.cloud_config.read_text()) if a.cloud_config else {}
+# First visits see what Folio is. After that the service worker opens the workspace at once.
+page=(ROOT/'web/landing.html').read_text(encoding='utf-8');tag=conf.get('google_verification','')
+if not re.fullmatch(r'[\w-]*',tag):raise SystemExit('google_verification: only the code itself, not the whole tag')
+page=page.replace('{{verification}}',f'<meta name="google-site-verification" content="{tag}">' if tag else '').replace('{{privacy}}','<a href="/privacy.html">Privacy</a> · ' if conf.get('operator') and conf.get('contact') else '')
+(out/'index.html').write_text(page,encoding='utf-8')
+shutil.copy2(ROOT/'UPSTREAM-BENTOPDF-LICENSE.txt',out/'UPSTREAM-BENTOPDF-LICENSE.txt')
+shutil.copytree(ROOT/'icons',out/'icons')
+# Upstream workers and favicons that the engine directory may lack; several advanced tools fail without them.
+for folder in ['workers','images']:
+ shutil.copytree(ROOT/'vendor/bentopdf-2.8.12'/folder,out/folder)
+# The editor's engine asks a public CDN for stand-ins when a PDF does not embed its fonts, and draws no
+# text at all if that fails. Serve the four common Latin faces plus Arabic and Hebrew from this site.
+for folder,pattern in [('latin','*.ttf'),('arabic','*.ttf'),('hebrew','*.ttf')]:
+ (out/'fonts'/folder).mkdir(parents=True)
+ for f in (ROOT/'vendor/noto-fonts'/folder).glob(pattern):shutil.copy2(f,out/'fonts'/folder/f.name)
+ shutil.copy2(ROOT/'vendor/noto-fonts'/folder/'LICENSE',out/'fonts'/folder/'LICENSE.txt')
+patched=0
+for f in (out/'assets').glob('worker-engine-*.js'):
+ text=f.read_text(encoding='utf-8')
+ for folder in ['latin','arabic','hebrew']:
+  text,n=re.subn(r'https://cdn\.jsdelivr\.net/npm/@embedpdf/fonts-'+folder+r'@\\\$\{version\}/fonts',lambda m:"\\${new URL(self.location.href.replace(/^blob:/,'')).origin}/fonts/"+folder,text);patched+=n
+ # Keep only the font weights that are shipped.
+ text=re.sub(r'\{ file: "NotoSans-(?!Regular\.|Bold\.|Italic\.|BoldItalic\.)\w+\.ttf", weight: \d+(?:, italic: true)? \},?\s*','',text)
+ f.write_text(text,encoding='utf-8')
+def patch_asset(pattern,*pairs):
+ # Fail the build instead of silently shipping an unpatched editor when the engine is upgraded.
+ f,=(out/'assets').glob(pattern);text=f.read_text(encoding='utf-8')
+ for old,new in pairs:
+  if old not in text:raise SystemExit(f'{f.name}: patch did not apply, check the engine version: {old[:60]}')
+  text=text.replace(old,new)
+ f.write_text(text,encoding='utf-8')
+if patched!=3:raise SystemExit('Editor font patch did not apply; check the engine version')
+latin='['+','.join('{url:location.origin+`/fonts/latin/NotoSans-%s.ttf`,weight:%d,italic:%s}'%x for x in [('Regular',400,'!1'),('Italic',400,'!0'),('Bold',700,'!1'),('BoldItalic',700,'!0')])+']'
+patch_asset('edit-pdf-[!t]*.js',
+ ('latin:`fonts-latin@1.0.0/fonts/NotoSans-Regular.ttf`','latin:'+latin),
+ ('arabic:`fonts-arabic@1.0.0/fonts/','arabic:location.origin+`/fonts/arabic/'),
+ ('hebrew:`fonts-hebrew@1.0.0/fonts/','hebrew:location.origin+`/fonts/hebrew/'),
+ ('name:s(e,h[e].name)','name:h[e].name'),('name:s(0,t.name)','name:t.name'),('`data-pending-name`,s(e,t.name)','`data-pending-name`,t.name')) # Show the real file name, not "0_name".
+# The page editor follows Folio's light or dark setting and accent colour.
+patch_asset('viewer-theme-*.js',('var e={light:','var e={preference:document.documentElement.classList.contains(`folio-light`)?`light`:`dark`,light:'),('primary:`#6366f1`,primaryHover:`#4f46e5`,primaryActive:`#4338ca`,primaryLight:`#38395c`','primary:`#7a72e8`,primaryHover:`#6a62d8`,primaryActive:`#5850cb`,primaryLight:`#38395c`'),('primary:`#6366f1`','primary:`#5850cb`'),('primaryHover:`#4f46e5`','primaryHover:`#4a43b0`'),('app:`#222222`','app:`#141416`'),('`#2a2a2a`','`#1b1b1f`'),('`#383838`','`#26262c`'),('`#444444`','`#303037`'))
+patch_asset('markdown-to-pdf-*.js',('BentoPDF Markdown Editor','the Markdown editor'),('BentoPDF','Folio'))
+# AGPL-3.0: offer the corresponding source of this build from the site itself.
+SOURCE=['apps','tools','web','pwa','icons','tests','supabase','vendor','docs']
+with zipfile.ZipFile(out/'folio-source.zip','w',zipfile.ZIP_DEFLATED) as z:
+ for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and '__pycache__' not in x.parts]):
+  if f.name=='CLAUDE.md' or 'internal' in f.relative_to(ROOT).parts:continue # Working notes, not source.
+  info=zipfile.ZipInfo('folio-source/'+f.relative_to(ROOT).as_posix(),(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,f.read_bytes())
+manifest={'id':'/workspace/','name':'Folio — Document Workspace','short_name':'Folio','start_url':'/workspace/','scope':'/','display':'standalone','background_color':'#f6f6f7','theme_color':'#202020','icons':[{'src':f'/icons/icon-{s}.png','sizes':f'{s}x{s}','type':'image/png','purpose':'any'} for s in [192,512]]}
+(out/'manifest.webmanifest').write_text(json.dumps(manifest))
+if a.cloud_config:
+ d=json.loads(a.cloud_config.read_text())
+ if not re.fullmatch(r'https://[a-z0-9-]+\.supabase\.co',d.get('url','')) or not d.get('anon_key') or d['anon_key'].startswith('sb_secret_'):raise SystemExit('Invalid cloud config; public key only')
+ if d.get('google_client_id') and not re.fullmatch(r'[\w.-]+\.apps\.googleusercontent\.com',d['google_client_id']):raise SystemExit('google_client_id is the client ID, not the secret')
+ if d['anon_key'].count('.')==2:
+  import base64
+  if json.loads(base64.urlsafe_b64decode(d['anon_key'].split('.')[1]+'===')).get('role')!='anon':raise SystemExit('Never publish a privileged key')
+ (out/'cloud-config.json').write_text(json.dumps({'url':d['url'],'anon_key':d['anon_key'],'email_signup':bool(d.get('email_signup')),'privacy':bool(d.get('operator') and d.get('contact')),**({'google_client_id':d['google_client_id']} if d.get('google_client_id') else {})}))
+ # The privacy page needs a real name and contact, so it only exists once they are filled in.
+ if d.get('operator') and d.get('contact'):
+  import html
+  page=(ROOT/'web/privacy.html').read_text(encoding='utf-8')
+  for key in ('operator','contact'):page=page.replace('{{'+key+'}}',html.escape(d[key]))
+  (out/'privacy.html').write_text(page,encoding='utf-8')
+# A preview must not be mistaken for the real site.
+if a.label:
+ import html as escaper
+ badge='<div style="position:fixed;left:50%;top:env(safe-area-inset-top);transform:translateX(-50%);z-index:99999;pointer-events:none;font:11px system-ui;padding:2px 8px;border-radius:0 0 8px 8px;background:#a1161f;color:#fff;white-space:nowrap">'+escaper.escape(a.label)+'</div>'
+ for f in (out/'index.html',out/'workspace/index.html'):
+  text=f.read_text(encoding='utf-8')
+  if '</body>' not in text:raise SystemExit(f'{f.name}: no place for the preview label')
+  f.write_text(text.replace('</body>',badge+'</body>',1),encoding='utf-8')
+# Host header configuration for root deployment. WASM threads require cross-origin isolation.
+# All locally bundled modules are self-hosted to avoid external document processing.
+def security_headers():
+ """Written last: inline scripts are allowed by their hash only, so text inside a document or a file name can never run as code."""
+ import base64,hashlib
+ inline=set()
+ for f in out.rglob('*.html'):
+  if f.relative_to(out).parts[0]=='office-editor':continue
+  for m in re.finditer(r'<script(?![^>]*\bsrc=)([^>]*)>(.*?)</script>',f.read_text(encoding='utf-8',errors='ignore'),re.S):
+   if 'json' not in m[1]:inline.add("'sha256-"+base64.b64encode(hashlib.sha256(m[2].encode()).digest()).decode()+"'")
+ # Folio talks to its own account server only, not to any other project at the same provider.
+ server=' '+json.loads(a.cloud_config.read_text())['url'] if a.cloud_config else ''
+ def policy(scripts,connect):return f"  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' {scripts} blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data:{connect}; object-src 'none'; frame-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'\n"
+ text='''/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+'''+policy(' '.join(sorted(inline)),server+' https://www.googleapis.com https://tempfile.org')+'''/office-editor/*
+  ! Content-Security-Policy
+'''+policy("'unsafe-inline'",'')+'''/sw.js
+  Cache-Control: no-cache
+/cloud-config.json
+  Cache-Control: no-store
+/downloads/*
+  Content-Disposition: attachment
+'''
+ if max(map(len,text.splitlines()))>2000:raise SystemExit('A header is longer than Cloudflare allows')
+ if a.label:text=text.replace('/*\n','/*\n  X-Robots-Tag: noindex\n',1)
+ (out/'_headers').write_text(text)
+# Ready-made apps, and the file that lets Android show the site without an address bar.
+if a.apps:
+ (out/'downloads').mkdir()
+ for f in ('Folio.exe','Folio.apk'):shutil.copy2(a.apps/f,out/'downloads'/f)
+ (out/'.well-known').mkdir();(out/'.well-known/assetlinks.json').write_text(json.dumps([{'relation':['delegate_permission/common.handle_all_urls'],'target':{'namespace':'android_app','package_name':'dev.folio.workspace','sha256_cert_fingerprints':[(ROOT/'apps/android/fingerprint.txt').read_text().strip()]}}]))
+packs={}
+def files_under(folder):return sorted(p for p in (out/folder).rglob('*') if p.is_file())
+def add_pack(id,paths):
+ if paths:packs[id]={'files':['/'+p.relative_to(out).as_posix() for p in paths],'bytes':sum(p.stat().st_size for p in paths)}
+core=files_under('assets')+files_under('pdfjs-viewer')+files_under('workers')+files_under('images')+files_under('fonts')+[x for x in out.iterdir() if x.is_file() and x.name not in ('index.html','_headers','manifest.webmanifest','cloud-config.json','folio-source.zip')]
+add_pack('core',sorted(set(core)))
+for id,folder in [('office','libreoffice-wasm'),('ocr','folio-ocr'),('advanced','folio-advanced')]:
+ if (engine/folder).is_dir():
+  if id=='office' and not all((engine/folder/f).is_file() for f in ['soffice.wasm.gz','soffice.data.gz','soffice.js','browser.worker.global.js','soffice.worker.js']):continue
+  if id=='ocr' and not (engine/folder/'worker.min.js').is_file():continue
+  if id=='advanced' and not (engine/folder/'pymupdf/dist/index.js').is_file():continue
+  shutil.copytree(engine/folder,out/folder)
+  if id=='ocr':
+   for f in (ROOT/'vendor/tessdata').glob('*.gz'):shutil.copy2(f,out/folder/'lang'/f.name)
+  add_pack(id,files_under(folder))
+if a.office_editor:
+ shutil.copytree(a.office_editor,out/'office-editor');add_pack('editor',files_under('office-editor'))
+if a.photo_engine:
+ shutil.copytree(a.photo_engine,out/'photo-engine');add_pack('photo',files_under('photo-engine'))
+# Content hash per pack: engine downloads survive app updates that do not change them.
+for pack in packs.values():
+ h=hashlib.sha256()
+ for name in pack['files']:h.update(name.encode());h.update(hashlib.sha256((out/name.lstrip('/')).read_bytes()).digest())
+ pack['hash']=h.hexdigest()[:12]
+# Static hosts often limit individual assets. Split oversized binary files into
+# 8 MiB immutable chunks; the origin's service worker reassembles the original URL.
+chunks={}
+for id,pack in packs.items():
+ updated=[]
+ for name in pack['files']:
+  f=out/name.lstrip('/')
+  if f.stat().st_size<=20*1024*1024:updated.append(name);continue
+  parts=[];byte_count=f.stat().st_size
+  with f.open('rb') as stream:
+   i=0
+   while b:=stream.read(8*1024*1024):
+    dest=f.with_name(f.name+f'.part{i:03d}');dest.write_bytes(b);parts.append('/'+dest.relative_to(out).as_posix());i+=1
+  f.unlink();chunks[name]={'parts':parts,'bytes':byte_count,'type':'application/gzip' if name.endswith('.gz') else 'application/wasm' if name.endswith('.wasm') else 'application/octet-stream'};updated.extend(parts)
+ pack['files']=updated
+shell=['/workspace/index.html','/manifest.webmanifest','/icons/icon-192.png','/icons/icon-512.png','/pwa-catalog.json']+['/'+f.relative_to(out).as_posix() for f in sorted((out/'workspace').rglob('*')) if f.suffix in ('.js','.css','.bin')]
+# Cache namespace changes with all client source and engine metadata changes.
+digest=hashlib.sha256()
+for f in sorted((out/'workspace').rglob('*')):
+ if f.is_file():digest.update(f.read_bytes())
+digest.update(json.dumps(packs,sort_keys=True).encode())
+security_headers();digest.update((out/'_headers').read_bytes())
+cat={'apps':bool(a.apps),'version':'v14-'+digest.hexdigest()[:12],'packs':packs,'chunks':chunks,'shell':shell}
+(out/'pwa-catalog.json').write_text(json.dumps(cat))
+(out/'sw.js').write_text((ROOT/'pwa/sw-template.js').read_text().replace('__CATALOG__',json.dumps(cat)))
+print('Static output:',out,'files:',sum(1 for f in out.rglob('*') if f.is_file()),'MiB:',round(sum(f.stat().st_size for f in out.rglob('*') if f.is_file())/2**20,1))
+for id,p in packs.items():print(id,round(p['bytes']/2**20,1),'MiB')

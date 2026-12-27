@@ -1,0 +1,3 @@
+{"RT_GROUP_ICON":{"APP":{"0000":"icon.png"}},
+ "RT_MANIFEST":{"#1":{"0409":{"identity":{"name":"Folio","version":"1.11.0.0"},"description":"Folio document workspace","minimum-os":"win7","execution-level":"as invoker","dpi-awareness":"per monitor v2","use-common-controls-v6":true}}},
+ "RT_VERSION":{"#1":{"0000":{"fixed":{"file_version":"1.11.0.0","product_version":"1.11.0.0"},"info":{"0409":{"FileDescription":"Folio","ProductName":"Folio","FileVersion":"1.11","ProductVersion":"1.11","OriginalFilename":"Folio.exe"}}}}}}

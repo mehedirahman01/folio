@@ -1,0 +1,33 @@
+# Third-party software
+
+Folio's own code is licensed under the GNU AGPL version 3 ([LICENSE](LICENSE)). It is built with the components below, which keep
+their own licenses. License texts that come with a component stay with it in the built site.
+
+## In this repository
+
+| Component | Where | License |
+|---|---|---|
+| [BentoPDF](https://github.com/alam00000/bentopdf) 2.8.12, workers and images | `vendor/bentopdf-2.8.12` | AGPL-3.0, `UPSTREAM-BENTOPDF-LICENSE.txt` |
+| [Noto Sans and Noto Naskh Arabic](https://notofonts.github.io) | `vendor/noto-fonts` | SIL OFL 1.1, `LICENSE` in each folder |
+| [Tesseract language data](https://github.com/tesseract-ocr) for English, German and Bangla | `vendor/tessdata` | Apache-2.0 |
+| [scanic and scanic-ml](https://github.com/marquaye/scanic), page finder, using the [DocCornerNet](https://github.com/mapo80/DocCornerNet-CoordClass) architecture | `web/page-finder` | MIT, `LICENSE` and `NOTICE.txt` there |
+| Photo matting code | `web/photo` | MIT, `photo-licenses.txt` there |
+| Portrait used by a test, NASA | `tests/data` | Public domain |
+
+## Added when the site is built
+
+| Component | License |
+|---|---|
+| [BentoPDF](https://github.com/alam00000/bentopdf) 2.8.12, with the libraries in its [`package.json`](https://github.com/alam00000/bentopdf/blob/v2.8.12/package.json), among them [PDF.js](https://github.com/mozilla/pdf.js) (Apache-2.0) and [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT) | AGPL-3.0 |
+| [CoherentPDF](https://www.coherentpdf.com) | AGPL-3.0 |
+| [LibreOffice](https://www.libreoffice.org) as WebAssembly, from [`@matbee/libreoffice-converter`](https://www.npmjs.com/package/@matbee/libreoffice-converter) | MPL-2.0 for LibreOffice; see the package for its own terms |
+| [PyMuPDF](https://pymupdf.io), package `@bentopdf/pymupdf-wasm` 0.11.16, with [Pyodide](https://pyodide.org) and Python packages | AGPL-3.0; the parts keep their own licenses |
+| [Ghostscript](https://ghostscript.com), package `@bentopdf/gs-wasm` 0.1.1 | AGPL-3.0 |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 and its core | Apache-2.0 |
+| [ranuts/document](https://github.com/ranuts/document), which contains the [ONLYOFFICE](https://github.com/ONLYOFFICE) editors 9.3 by Ascensio System SIA | AGPL-3.0 with additional terms, see `NOTICE` in the built editor |
+| [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.20.1 | MIT |
+| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) 0.10.18 and the Face Landmarker model | Apache-2.0 |
+| [MODNet](https://github.com/ZHKKKe/MODNet) portrait model | Apache-2.0 |
+
+ONLYOFFICE, LibreOffice, BentoPDF, Microsoft Word, Excel and PowerPoint, Google Drive and other names are trademarks of their
+owners and are used only to describe what Folio works with.
