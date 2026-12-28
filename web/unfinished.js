@@ -20,6 +20,8 @@ const unfinished=(()=>{
   await queue;const entry=all[id],kept=entry&&await getMeta(filesKey(id));if(!kept?.length){if(entry)drop(id);return null}
   written[id]=null;return {...entry,files:kept.map(thaw).map(f=>new File([f.blob],f.name,{type:f.blob.type,lastModified:f.modified}))}
  }
+ /* Gone even if its files can't be read any more. Gives back a way to undo it. */
+ async function discard(id){const kept=await load(id).catch(()=>null);await drop(id);return kept&&(()=>save(id,kept.name,kept.files,kept.state))}
  async function tidy(){
   await change(async(now,m)=>{for(const [id,e] of Object.entries(now))if(Date.now()-e.at>UNFINISHED_DAYS*DAY){delete now[id];await reqResult(m.delete(filesKey(id)))}
    const scan=await reqResult(m.get('scan-draft'));if(!scan)return;
@@ -32,9 +34,9 @@ const unfinished=(()=>{
  /* The question a tool asks when it is opened again. */
  function card(id,go){
   const entry=all[id];if(!entry)return null;const box=el('div','panel unfinished'),row=el('div','buttons');
-  const fresh=async()=>{const kept=await load(id);drop(id);box.hidden=true;if(kept)toast('Unfinished work removed',false,()=>{save(id,kept.name,kept.files,kept.state);box.hidden=false})};
+  const fresh=async()=>{const back=await discard(id);box.hidden=true;if(back)toast('Unfinished work removed',false,()=>{back();box.hidden=false})};
   row.append(button('Continue',go,'primary'),button('Start new',fresh,'secondary'));
   box.append(el('h2','','Continue where you left off?'),el('p','muted',note(entry)),row);return box
  }
- return {ready,save,load,drop,card,note,when,get list(){return Object.entries(all).map(([id,e])=>({id,...e})).sort((a,b)=>b.at-a.at)}}
+ return {ready,save,load,drop,discard,card,note,when,get list(){return Object.entries(all).map(([id,e])=>({id,...e})).sort((a,b)=>b.at-a.at)}}
 })();

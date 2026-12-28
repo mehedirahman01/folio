@@ -47,7 +47,7 @@ their own licenses. License texts that come with a component stay with it in the
 |---|---|
 | [Tauri](https://github.com/tauri-apps/tauri) 2.13 with its dialog plugin and command line tool | MIT or Apache-2.0 |
 | [keyring](https://github.com/open-source-cooperative/keyring-rs) 3.6 | MIT or Apache-2.0 |
-| The Rust packages they need, with exact versions in `apps/desktop/Cargo.lock` | each its own, mostly MIT or Apache-2.0 |
+| The Rust packages they need, with exact versions in `apps/desktop/Cargo.lock`, texts in `apps/desktop/RUST-LICENSES.txt` | each its own, mostly MIT or Apache-2.0 |
 | Microsoft's WebView2 installer, inside the Windows installer | Microsoft's own terms |
 
 ONLYOFFICE, LibreOffice, BentoPDF, Microsoft Word, Excel and PowerPoint, Google Drive and other names are trademarks of their

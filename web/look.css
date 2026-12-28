@@ -248,7 +248,7 @@ main>header{background:none;border:0}main>header:before{content:"";position:abso
 #report{flex:none;margin-left:auto}@media(max-width:700px){.tool-header #tool-title{margin-right:0}.tool-header:has(.segmented:not([hidden])) .segmented{transform:none}}
 /* ---- Unfinished work ---- */
 .unfinished{padding:20px;margin-bottom:18px}.unfinished h2{font:600 20px/1.25 var(--serif)}.unfinished p{margin:4px 0 14px;overflow-wrap:anywhere}
-:is([data-step=set],[data-step=done]) .unfinished{display:none!important}.unfinished-home{margin-top:26px}.unfinished-home .line-row small{overflow-wrap:anywhere}
+:is([data-step=set],[data-step=done]) .unfinished{display:none!important}.unfinished-home{margin-top:26px}.left-row{display:flex;align-items:center;gap:4px;border-bottom:.5px solid var(--line)}.left-row:last-child,.left-row .line-row{border:0}.left-row .line-row{flex:1;min-width:0}.left-row .round{margin-right:-10px}.left-row .round .ic svg{width:19px;height:19px}.unfinished-home .line-row small{overflow-wrap:anywhere}
 .native-field .kept{display:block;margin-top:6px}
 /* ---- Undo, redo, back to the start ---- */
 .history{display:flex;align-items:center;gap:6px}.history .round{width:44px;height:44px;min-height:44px;flex:none}.history .round:disabled{opacity:.35}.history-redo svg{transform:scaleX(-1)}

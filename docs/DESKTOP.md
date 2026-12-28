@@ -37,6 +37,21 @@ The trial is not signed by a paid Apple or Microsoft certificate, so both system
 
 Only do this for a file whose checksum matches the one in the summary of the run that built it.
 
+## Where it stands (2026-12-28)
+
+- **Windows Server 2025: everything passed**, in two starts: window, shared memory, only its own files, 20 MB in and out, Word (open, type, save), Word and Excel to PDF, merging,
+  saving to the computer, encrypted sharing, key store, files and key after a restart. First start 7.9 s, second 0.9 s. Installer 304 MB. Not tried: a normal Windows 11 computer.
+- **Mac: everything passed**, the same checks in two starts, on macOS 26 and 15 (Apple Silicon) and macOS 15 (Intel). One app for both kinds, 372 MB.
+  First start 3.7 to 6.5 s, second 1.2 to 4.1 s. **Slow on Intel:** the first Word to PDF took 176 s, against 6 to 9 s on Apple Silicon. The cause is not known yet;
+  one possibility is that `office-guard.js` restarted a stuck converter. The self-test now writes down each start of the converter, so the next trial run shows it.
+  Not tried: a normal Mac, and the warning macOS shows for an app without notarization.
+- The server on 127.0.0.1 with its headers, the eight commands and the self-test are kept for the finished app; the test commands and `FOLIO_TRIAL_TEST` go.
+
+Order from here: the slow first Word to PDF on Intel; accounts, sync and sharing; signed updates;
+opening files by double click and menus; installers as part of a release; download links on the home page and in the settings.
+
+Done since the trial: known holes are looked up for the Rust parts in both apps (`tools/desktop_parts.py`), and their license texts are packed into the app.
+
 ## Not there yet
 
-Accounts, sync and sharing, updates, opening files by double click, menus, and a check of the Rust parts for known security holes that can stop a release.
+Accounts, sync and sharing, updates, opening files by double click, and menus.

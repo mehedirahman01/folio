@@ -2,15 +2,16 @@
 """Look for published security holes in everything Folio is made of, beyond the npm packages of tools/check.py. Free and without any AI.
 Runs every week on GitHub (.github/workflows/weekly.yml), because the databases can't be reached from everywhere.
 It fails, and GitHub sends a mail, when a hole turns up that docs/internal/engine-findings.toml doesn't judge yet.
-  OSV    packages from npm and PyPI by version, engines by the commit of their version
+  OSV    packages from npm, PyPI and Rust by version, engines by the commit of their version
   NVD    engines by their official product name and version, and by words for holes without version data
   GitHub newer versions, only as information
 Usage: tools/watch.py"""
 import json, os, re, subprocess, sys, time, tomllib, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from desktop_parts import CONTROL
 ROOT = Path(__file__).resolve().parent.parent; ENGINES = tomllib.loads((ROOT / 'ci/engines.toml').read_text())['part']
-PARTS = json.loads((ROOT / 'ci/bundled-parts.cdx.json').read_text())['components']
+PARTS = [p for list_ in ('bundled', 'desktop') for p in json.loads((ROOT / f'ci/{list_}-parts.cdx.json').read_text())['components']]
 JUDGED = ROOT / 'docs/internal/engine-findings.toml'
 
 def ask(url, body=None):
@@ -32,11 +33,14 @@ def add(part, version, ids, score, text, source, fixed=''):
 
 def osv():
     asked = [(p['name'], p['version'], {'package': {'purl': p['purl']}}) for p in PARTS if 'purl' in p] + [(e['name'], e['version'], {'commit': e['git'][2]}) for e in ENGINES if 'git' in e]
+    control = (CONTROL['name'], CONTROL['version']); asked.append((*control, {'package': {'purl': CONTROL['purl']}}))
     hits = {}
     for i in range(0, len(asked), 500):
         for (name, version, _), r in zip(asked[i:i + 500], ask('https://api.osv.dev/v1/querybatch', {'queries': [q for *_, q in asked[i:i + 500]]})['results']):
             if r.get('next_page_token'): raise SystemExit(f'OSV has more answers for {name} than fit on a page')
             for v in r.get('vulns') or []: hits.setdefault(v['id'], set()).add((name, version))
+    if not any(control in parts for parts in hits.values()): raise SystemExit('OSV did not name the known hole in the control part, so it says nothing about the Rust parts')
+    hits = {i: rest for i, parts in hits.items() if (rest := parts - {control})}
     with ThreadPoolExecutor(8) as pool: about = list(pool.map(lambda i: ask('https://api.osv.dev/v1/vulns/' + i), hits))
     for v in about:
         if 'withdrawn' in v: continue
@@ -44,7 +48,7 @@ def osv():
         ids = {v['id'], *v.get('aliases', []), *(i for i in v.get('upstream', []) if i.startswith('CVE'))}
         fixed = sorted({e['fixed'] for a in v.get('affected', []) for r in a.get('ranges', []) if r['type'] != 'GIT' for e in r['events'] if 'fixed' in e})
         for name, version in hits[v['id']]: add(name, version, ids, level, ' '.join((v.get('summary') or v.get('details', '')).split())[:300], 'OSV', ', '.join(fixed[:4]))
-    return f'OSV: {len(asked)} parts asked, {len(hits)} entries'
+    return f'OSV: {len(asked) - 1} parts asked, {len(hits)} entries'
 
 def nvd(**question):
     time.sleep(6.5)  # without a key: 5 questions in 30 seconds

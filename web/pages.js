@@ -61,11 +61,14 @@ let deckPath='';
 /* Work that was left halfway. The list is read when Folio starts, the scan when Home is drawn. */
 function drawUnfinished(){
  const box=el('div','panel line-rows unfinished-list'),spot=el('div','unfinished-home');spot.hidden=true;spot.append(el('h2','list-title','Unfinished'),box);content.append(spot);
- unfinished.ready.then(()=>getMeta('scan-draft')).catch(()=>null).then(scan=>{
-  if(!spot.isConnected)return;
-  if(scan?.pages?.length&&!scan.taken)box.append(lineRow('scan','Scan',scan.pages.length+(scan.pages.length===1?' page':' pages')+' · '+unfinished.when(scan.at),()=>show('scan')));
-  for(const e of unfinished.list.slice(0,3)){const t=tools.find(t=>t[0]===e.id);if(t)box.append(lineRow(t[3],t[1],unfinished.note(e),()=>openTool(t[0],t[1],[],false,true)))}
-  spot.hidden=!box.childElementCount})
+ /* Every row can go without opening the tool. Undo brings it back. */
+ const row=(line,name,remove)=>{const r=el('div','left-row'),x=roundButton('close','Remove '+name,async()=>{x.disabled=true;let back;try{back=await remove()}catch{}await draw();toast('Unfinished work removed',false,back&&(async()=>{await back();await draw()}))});x.classList.add('bare');r.append(line,x);return r};
+ const draw=()=>unfinished.ready.then(scanFlow.saved).then(()=>getMeta('scan-draft')).catch(()=>null).then(scan=>{
+  if(!spot.isConnected)return;box.replaceChildren();
+  if(scan?.pages?.length&&!scan.taken)box.append(row(lineRow('scan','Scan',scan.pages.length+(scan.pages.length===1?' page':' pages')+' · '+unfinished.when(scan.at),()=>show('scan')),'Scan',scanFlow.discard));
+  for(const e of unfinished.list.slice(0,3)){const t=tools.find(t=>t[0]===e.id);if(t)box.append(row(lineRow(t[3],t[1],unfinished.note(e),()=>openTool(t[0],t[1],[],false,true)),t[1],()=>unfinished.discard(e.id)))}
+  spot.hidden=!box.childElementCount});
+ draw()
 }
 function drawHome(){
  pageTitle('Folio',roundButton('search','Search',()=>{show('tools');$('#page-find')?.focus()}),addButton());

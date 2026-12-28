@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## Added in v1.17.2, removing unfinished work
+
+| Test | What was tried | Result |
+|---|---|---|
+| `launch_test.py unfinished`, Chromium as a phone, 360 px | Removing a tool's work and a scan on Home, Undo, a row whose file is gone, nothing left behind after a restart | Pass |
+| `launch_test.py phone`, Chromium as a phone, 360 px | Back from the page list of a scan to Home, right after taking the photo; the scan is kept and listed | Pass |
+
+Not tried: Safari and a real iPhone.
+
 ## Added in v1.17.1, opening a file
 
 | Test | What was tried | Result |

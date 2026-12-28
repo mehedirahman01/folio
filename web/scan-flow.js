@@ -46,6 +46,7 @@ const scanFlow=(()=>{
  }
  function remove(p){pages=pages.filter(x=>x!==p);if(p.thumb)URL.revokeObjectURL(p.thumb);saving=saving.then(()=>dropMeta('scan-page-'+p.id)).catch(()=>{});if(editing===p){editing=null;working=null}saveDraft();render()}
  function clear(){for(const p of pages){if(p.thumb)URL.revokeObjectURL(p.thumb);saving=saving.then(()=>dropMeta('scan-page-'+p.id)).catch(()=>{})}pages=[];editing=working=null;options.name='';steps().start();saveDraft()}
+ async function discard(){await restore();const kept=pages,had={...options};clear();result=null;status='';await saving;return kept.length?async()=>{pages=[...kept,...pages];Object.assign(options,had);for(const p of kept)await saveMeta('scan-page-'+p.id,await freeze(new Blob([p.file],{type:p.file.type})));steps().start();saveDraft();await saving}:null}
  const camera=()=>$('#camera-input').click(),library=()=>fittingFiles(TO_PDF.image).length?pickSheet({title:'Choose photos',types:TO_PDF.image,multi:true,take:add}):$('#scan-input').click();
  function iconButton(name,label,fn,cls='secondary'){const b=button('',fn,cls+' scan-action');b.append(icon(name),el('span','',label));return b}
 
@@ -53,7 +54,7 @@ const scanFlow=(()=>{
   const p=el('div','drop');p.append(el('h3','','Turn paper into a PDF'),el('p','','Take a photo of each page. Folio finds the edges, straightens the page and removes shadows.'),button('Take a photo',camera,'primary'),' ',button('Choose photos',library));root.append(p);
  }
  function drawPages(){
-  const head=el('div','scan-head');head.append(el('strong','',pages.length+(pages.length===1?' page':' pages')),steps().box,button('Start new',()=>{if(confirm('Delete this unfinished scan?')){clear();result=null;render()}},'text-button'));root.append(head);
+  const head=el('div','scan-head');head.append(backButton(()=>show('home')),el('strong','',pages.length+(pages.length===1?' page':' pages')),steps().box,button('Start new',()=>{if(confirm('Delete this unfinished scan?')){clear();result=null;render()}},'text-button'));root.append(head);
   const grid=el('div','scan-grid');pages.forEach((p,i)=>{
    const card=el('div','scan-card'),tile=button('',()=>{editing=p;cropping=false;result=null;render()},'scan-thumb');tile.setAttribute('aria-label','Edit page '+(i+1));const img=el('img');img.alt='';tile.append(img);thumb(p).then(u=>img.src=u,()=>tile.append(el('span','muted','No preview')));
    const row=el('div','scan-card-row'),move=(label,by,text)=>{const b=button(label,()=>{pages.splice(i+by,0,...pages.splice(i,1));result=null;saveDraft();render()},'secondary');b.setAttribute('aria-label',text+' page '+(i+1));b.disabled=i+by<0||i+by>=pages.length;return b};
@@ -113,5 +114,5 @@ const scanFlow=(()=>{
    const name=safeName((options.name.trim()||defaultName()).replace(/\.pdf$/i,''))+'.pdf';doc.setTitle(name.slice(0,-4));result={name,blob:new Blob([await doc.save()],{type:'application/pdf'}),note:pages.length+(pages.length===1?' page':' pages')};
   }catch(e){toast(e.message||'The PDF could not be created.')}finally{await reader?.close();busy=false;status='';render();if(result)root.querySelector('.native-results')?.scrollIntoView({block:'center'})}
  }
- return {root,add,render,restore,get pages(){return pages},open:async files=>{show('scan');await add(files)}}
+ return {root,add,render,restore,discard,saved:()=>saving,get pages(){return pages},open:async files=>{show('scan');await add(files)}}
 })();

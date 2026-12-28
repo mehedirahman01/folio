@@ -7,6 +7,7 @@ Needs: the packages in requirements-dev.txt, `npm ci --prefix ci`, Node.js 22 or
 import ast, collections, fnmatch, hashlib, io, json, os, re, subprocess, sys, tarfile, tempfile, time, tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from desktop_parts import CONTROL, outdated
 from download import download
 ROOT = Path(__file__).resolve().parent.parent; CI = ROOT / 'ci'; KNOWN = CI / 'known-type-remarks.txt'
 TOOLS = Path(os.getenv('FOLIO_TOOLS', Path.home() / '.cache/folio-tools'))
@@ -41,6 +42,7 @@ def files():
     bad += [f'{name}: only ordinary files can be published, not links' for head, name in listed if head[:6] not in ('100644', '100755')]
     config = json.loads((ROOT / 'cloud-config.production.json').read_text()) if (ROOT / 'cloud-config.production.json').is_file() else {}
     bad += [f'cloud-config.production.json: "{k}" looks like a secret' for k, v in config.items() if re.search('secret|service|private', k, re.I) or re.search(r'sb_secret_|GOCSPX-|service_role', str(v))]
+    if outdated(): bad.append('ci/desktop-parts.cdx.json does not fit apps/desktop/Cargo.lock. Run tools/desktop_parts.py.')
     if bad: raise Failed('\n'.join(bad))
     return f'{len(listed)} files'
 def secrets():
@@ -75,12 +77,13 @@ def holes():
     """Known security holes in the software Folio is made of and tested with."""
     file = ROOT / 'docs/internal/accepted-holes.toml'; exceptions = {e['id']: e for e in tomllib.loads(file.read_text() if file.is_file() else '').get('accepted', [])}; today = time.strftime('%Y-%m-%d')
     with tempfile.TemporaryDirectory() as folder:
-        report = Path(folder) / 'report.json'
-        said = call(program('osv-scanner'), 'scan', 'source', '--format', 'json', '--output-file', str(report), '-L', 'ci/bundled-parts.cdx.json', '-L', 'ci/package-lock.json', '-L', 'requirements-dev.txt', '-L', 'apps/desktop/package-lock.json', fine=(0, 1))
+        report = Path(folder) / 'report.json'; control = Path(folder) / 'control.cdx.json'; control.write_text(json.dumps({'bomFormat': 'CycloneDX', 'specVersion': '1.5', 'version': 1, 'components': [CONTROL]}))
+        said = call(program('osv-scanner'), 'scan', 'source', '--format', 'json', '--output-file', str(report), '-L', 'ci/bundled-parts.cdx.json', '-L', 'ci/desktop-parts.cdx.json', '-L', str(control), '-L', 'ci/package-lock.json', '-L', 'requirements-dev.txt', '-L', 'apps/desktop/package-lock.json', fine=(0, 1))
         if not report.is_file(): raise Failed(said)
         results = json.loads(report.read_text() or '{}').get('results') or []
-    serious, small, accepted = [], [], []
-    for package in (p for r in results for p in r['packages']):
+    serious, small, accepted = [], [], []; packages = [p for r in results for p in r['packages']]; is_control = lambda p: (p['package']['name'], p['package']['version']) == (CONTROL['name'], CONTROL['version'])
+    if not any(is_control(p) and p.get('vulnerabilities') for p in packages): raise Failed('The known hole in the control part was not found, so this check says nothing about the Rust parts')
+    for package in (p for p in packages if not is_control(p)):
         about = {v['id']: v for v in package.get('vulnerabilities', [])}
         for group in package.get('groups', []):
             ids = {*group['ids'], *group.get('aliases', [])}; score = group.get('max_severity') or ''
