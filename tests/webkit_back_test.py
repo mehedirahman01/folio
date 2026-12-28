@@ -23,5 +23,10 @@ try:
     go("show('library')"); at('files', 'library', '', False, 0, 1); go("folder='Work';render()"); at('folder', 'library', 'Work', False, 0, 2); go('fileSheet(state.files[0])'); at('panel', 'library', 'Work', False, 1, 3)
     d.back(); at('back from the panel', 'library', 'Work', False, 0, 2); d.back(); at('back from the folder', 'library', '', False, 0, 1); d.back(); at('back from Files', 'home', '', False, 0, 0); print('ok  panel, folder, page')
     go("show('tools')"); at('tools', 'tools', '', False, 0, 1); go("openTool('compare-pdfs','Compare PDFs')"); at('a tool with a page of its own', 'tools', '', True, 0, 2); time.sleep(3); d.back(); at('back from the tool', 'tools', '', False, 0, 1); d.back(); at('back from Tools', 'home', '', False, 0, 0); print('ok  a tool with a page of its own')
+    go("show('tools')"); at('tools again', 'tools', '', False, 0, 1); go("pdfLib().then(async({PDFDocument})=>{const p=await PDFDocument.create();p.addPage();openTool('edit-pdf','Edit PDF',[new File([await p.save()],'b.pdf',{type:'application/pdf'})])})"); at('Edit PDF', 'tools', '', True, 0, 2)
+    end = time.time() + 60
+    while not d.execute_async_script("const cb=arguments[0];(async()=>{const r=await frame.contentDocument?.querySelector('embedpdf-container')?.registry;return r?.getPlugin('document-manager')?.provides().getDocumentCount()===1})().then(cb,()=>cb(false))"): assert time.time() < end, 'Edit PDF did not open the file'; time.sleep(.3)
+    js("editTouched=async()=>true;frame.contentWindow.mine=1"); d.back(); at('Folio asks', 'tools', '', True, 1, 3); time.sleep(1.5); assert js("return [frame.contentWindow.mine,frame.contentWindow.location.pathname.replace('.html','')]") == [1, '/edit-pdf'], 'the open PDF was gone while Folio asked'
+    print('ok  Edit PDF keeps the open file while Folio asks')
     print('PASS')
 finally: d.quit()

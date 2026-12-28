@@ -12,7 +12,8 @@ BUILD_ONLY = {'@tailwindcss/vite', 'tailwindcss', 'terser', 'vite-plugin-static-
               'archiver'}  # only imported by BentoPDF's scripts/package-dist.js, which zips a release and never runs here
 # Replaced in build_pwa.py by newer versions, with everything they bring along.
 REPAIRED = {path.rpartition('node_modules/')[2]: entry for path, entry in json.loads((ROOT / 'vendor/repaired/package-lock.json').read_text())['packages'].items() if path and not entry.get('dev') and not entry.get('optional')}
-REPLACED = set(json.loads((ROOT / 'vendor/repaired/package.json').read_text())['dependencies']) | {'heic2any'}  # vendor/heic
+REPLACED = set(json.loads((ROOT / 'vendor/repaired/package.json').read_text())['dependencies']) | {'heic2any',  # vendor/heic
+    'elkjs', '@mermaid-js/layout-elk'}  # left out in build_pwa.py because of its license
 packs = re.findall(r"NPM \+ '((?:@[\w-]+/)?[\w.-]+)/-/[\w.-]+?-(\d[\w.]*)\.tgz'", (ROOT / 'tools/fetch_engine.py').read_text() + (ROOT / 'tools/photo_engine.py').read_text())
 server = re.findall(r'npm:((?:@[\w-]+/)?[\w-]+)@([\d.]+)"', ''.join(p.read_text() for p in ROOT.glob('supabase/functions/*/index.ts')))
 found = {(name, version): 'Folio' for name, version in packs + server}

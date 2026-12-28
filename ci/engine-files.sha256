@@ -77,7 +77,7 @@ ab94416cda7462eae0c8709fc474f088136413d95925c40e7f57b33efb469227  office-editor/
 2fd7291086d4107536551c316ee9a4bf487d9186cce34a982418bc7d1695af83  office-editor/assets/cube-grid-BcVB_E5C-B51NlBYy.js
 298ff36bf176dfa17c02269a3c2f0fdf488a719d601cf1f110d8f1b3d3915640  office-editor/assets/de-DiuZVb2_.js
 b801ac35c71376b9c52c617dfeadad9c2f9eb93f8f37819b05831fdd565bf4a3  office-editor/assets/dist-eLle3yKX.js
-e086341af2237e03f15d15f825e2b3362f2bc9eef50cbd62a27f273e95b324e5  office-editor/assets/document-DMvt522f.js
+b911a69138b343a5df098905246706667c94051c8c0a499e4d89429952674df0  office-editor/assets/document-DMvt522f.js
 3ea3f34ee4d06e19ea6bdb5f26d57c5bedc0cc6b1684d711c82e89a1d7697e18  office-editor/assets/document-reference-readers-BRH-wf4C.js
 60fbc808f24462c63db149df39ffe43c661d60edfd767a3c94fdb86d62ae45f7  office-editor/assets/document-utils-x2-4MKAC.js
 d98f59c99024623e653fbbc4453626d85a850b9c46109f2d090b7fb50748cb2b  office-editor/assets/dom-D2mo8vv-.js
@@ -256,7 +256,7 @@ e356994f9f964ba0b178800b1c5428fdae5ea6d98672c74b32257fc3324d29e2  office-editor/
 37b10dff866336d8050b54349da8de291772485d991c22471e6e3da4f9026200  office-editor/ranui/theme-switch.js
 4c59ca9c5c7e4e84759057ceb069b5a296d5eab8f19362c979d08fee5aaf500c  office-editor/sdkjs/cell/sdk-all-min.js
 5f554882e79810eb09d1654c9be10845adb013039a6af171149d9ad762e3b0b7  office-editor/sdkjs/cell/sdk-all.js
-302466ae27ba5db266606bc8ffab8521b8de3d0da912e4f48d6ea552adda75d4  office-editor/sdkjs/common/AllFonts.js
+dbf891a53a62ea3fb736d4e852c087eac1cdf69d77ec8977705f5eae18dc298c  office-editor/sdkjs/common/AllFonts.js
 77d11828aa764247ccd816d138ffe9d33b61f6d82cd9b13881c37abac802dc1d  office-editor/sdkjs/common/Charts/ChartStyles.js
 39449f8e5fc202a8d0f3da26de3456f5524d6a5c2bc83639a2fa88e1f2083009  office-editor/sdkjs/common/Drawings/Format/path-boolean-min.js
 a25c58caa0b9aec78992cb7ed5a4337f2b3a38b813bcb490acb7c11d2f31f50d  office-editor/sdkjs/common/Images/fonts_thumbnail.png.bin
@@ -433,8 +433,8 @@ d2027a07d14fc026c5f6f525eced47dc423a68f9189a8cb993b41861b5ed8b4f  office-editor/
 a17b7b834500e750e71d78dad19cf37a321bf81238b50ba50d402976f3b3b568  office-editor/sdkjs/common/spell/spell/spell.js
 89b2b85740f7539cb15cc8de4a3fdfef39d0ddbb24bc39d4248e4c986cb69e17  office-editor/sdkjs/common/spell/spell/spell.js.mem
 9c5c4b4a6329db55b52558962e9625b83194e7d6a085b67d05554d3ec2240984  office-editor/sdkjs/common/spell/spell/spell.wasm
-c6abc06f17947cade616ad534ac8ad4fe37f45794e02adae14db728bbc509618  office-editor/sdkjs/common/wasm/x2t/x2t.js
-88a23e558a86676328c7fe281a797a1784a6c34be9e7f51566b734fa9b6ce496  office-editor/sdkjs/common/wasm/x2t/x2t.wasm.gz
+e37c43699e6f9c1054b9e9a7e5b9b38b2f8b53ad2b48a6b369b78710e75af208  office-editor/sdkjs/common/wasm/x2t/x2t.js
+092c349eeb180b7debbb00b6d0a1fe73cfaeea735dd08eae2f58ff9c5a8a8151  office-editor/sdkjs/common/wasm/x2t/x2t.wasm.gz
 abaec5a47451e7a1a2f4ce32670bde9d307391e076a71cf249e215701e4eddfc  office-editor/sdkjs/common/wasm/x2t/x2t.worker.js
 ba754c0f4757d05dfd64eeaa655b912f763eb24e9f56dc55acb72a6933f02e40  office-editor/sdkjs/common/wasm/x2t/x2t_helper.js
 44cb340a78a5160e59f12fc33f2f4c3b62ab7da83d7d4c585c3357b4f336daa4  office-editor/sdkjs/common/zlib/engine/zlib.js

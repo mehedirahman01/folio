@@ -136,7 +136,7 @@ main>header{background:none;border:0}main>header:before{content:"";position:abso
 .shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:28px 22px;margin-top:24px}
 .shelf-item{position:relative;min-width:0}.shelf-open{display:grid;gap:3px;width:100%;justify-items:center;text-align:center;font-size:14px}.shelf-hold{height:190px;width:100%;display:grid;place-items:end center;margin-bottom:10px;position:relative}.shelf-hold .paper{width:134px;max-width:100%;max-height:190px}.shelf-hold .paper.wide{width:100%}.shelf-open small{font-size:13px}.shelf-open .two-lines{padding:0 24px}
 .shelf-item>.round{position:absolute;right:-8px;top:190px}.shelf-star{position:absolute;right:8px;top:6px;color:var(--accent);font-style:normal}
-.file-lines{margin-top:12px}.file-line{display:flex;align-items:center;border-bottom:.5px solid var(--line)}.file-line-open{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;min-height:70px;padding:8px 0}.file-line-open>span:last-child{flex:1;min-width:0;display:grid;gap:2px}.file-line-open strong{font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.can-hold{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.file-lines{margin-top:12px}.file-line{display:flex;align-items:center;border-bottom:.5px solid var(--line)}.file-line-open{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;min-height:70px;padding:8px 0}.file-line-open>span:last-child{flex:1;min-width:0;display:grid;gap:2px}.file-line-open strong{font-weight:500;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mini{width:38px;flex:none}.mini .paper{box-shadow:0 2px 6px #0003;border-radius:2px;max-height:54px}
 
 /* More tools: a short menu, each entry fits one screen */
@@ -286,6 +286,7 @@ main>header{background:none;border:0}main>header:before{content:"";position:abso
 .office-editor[data-typing] .office-bar{padding-bottom:4px}
 .office-editor::backdrop{background:var(--bg)}
 .code-picture{display:block;width:min(240px,70vw);height:auto;margin:6px auto 0;border-radius:12px;image-rendering:pixelated}.code-numbers{margin:12px 0;text-align:center;font:600 17px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.02em}.code-numbers p{max-width:18ch;margin:0 auto 10px}
+.report-number{font:600 15px ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .code-warning{color:var(--accent);font-weight:600}:is(.code-sheet,.ask-sheet)>button,.link-body>button{width:100%;margin-top:8px;min-height:46px}.person-state:empty{display:none}.person-state .link{display:inline;min-height:32px}
 /* Nothing to save: the button only says so. */
 .office-save.is-saved:disabled{opacity:1;background:none;color:var(--muted);box-shadow:none;font-weight:500}
@@ -314,3 +315,5 @@ main.on-top,.still.on-top{z-index:20;box-shadow:0 0 34px #0000002e;background:va
 .toast:not([hidden]){transition:opacity .2s,transform .25s}button:active:not(:disabled){transition-duration:.08s}
 /* Reports page. */
 .reports-entry{margin-top:12px}.report-message{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px}.report-card .segmented{display:flex}.report-card .segmented button{padding:0 6px}.report-card .report-shot.open{width:100%;height:auto}.report-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.report-actions button{flex:1 0 auto}.page-list .line-row strong{overflow-wrap:anywhere}
+.office-mark{display:flex;align-items:center;gap:8px;font-size:13px;margin:0;padding:8px 4px}.office-mark-first{margin-top:28px;padding:0}.office-mark img{height:20px;width:auto}.office-mark .on-dark,.dark .office-mark .on-light{display:none}.dark .office-mark .on-dark{display:block}
+.office-origin{font-size:13px;margin-top:8px;overflow-wrap:anywhere}.office-origin a{color:inherit;display:inline-block;padding:8px 10px 8px 0}

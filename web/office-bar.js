@@ -109,7 +109,7 @@ function officeBar(frame,kind,d,fresh=false){
  for(const t of ['pointerdown','mousedown'])float.addEventListener(t,e=>e.preventDefault());
  const touch=e=>{spot=[e.clientX,e.clientY];float.remove()};w.addEventListener('pointerdown',touch,true);
  const held=()=>{if(!plain||stopped)return;float.replaceChildren(...clipRow().children);d.append(float);const f=frame.getBoundingClientRect(),b=float.getBoundingClientRect(),top=f.top+spot[1]-b.height-28;float.style.left=Math.max(8,Math.min(innerWidth-b.width-8,spot[0]-b.width/2))+'px';float.style.top=(top<f.top+4?Math.min(f.top+spot[1]+28,f.bottom-b.height-8):top)+'px'};
- const rest=()=>[tiles(['search','Search',search,true],...own.rest(),['share','Share',()=>d._share()],['menu','All menus',()=>full(true)]),clipRow()];
+ const rest=()=>[tiles(['search','Search',search,true],...own.rest(),['share','Share',()=>d._share()],['menu','All menus',()=>full(true)]),clipRow(),officeMark()];
  const simple=button('Simple toolbar',()=>full(false),'secondary office-simple');bar.append(strip,row,simple);
  let timer;const fit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(stopped)return;w.dispatchEvent(new w.Event('resize'));try{run.resize();own.fit?.();if(writing())run.caret()}catch{}},60)};
  /* The keyboard is open for the text itself, not for a field in the editor's own menus. */

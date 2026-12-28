@@ -88,6 +88,8 @@ select folio_cancel_link(:'l2') \g /dev/null
 delete from storage.objects where name=:'p2';select expect((select count(*)=0 from storage.objects where name=:'p2'),'a revoked link can be deleted by its owner') \g /dev/null
 set role service_role;select expect(folio_open_link(:'l2') is null,'a revoked link does not open') \g /dev/null
 reset role;update public.folio_links set expires_at=now()-interval '1 second',opened=0,status='ready';set role service_role;select expect(folio_open_link(:'l') is null,'an expired link does not open') \g /dev/null
+reset role;update public.folio_links set expires_at=now()+interval '1 hour',opened=0,status='ready';update public.folio_links set status='cancelled',expires_at=now() where id=:'l';select expect(folio_open_link(:'l') is null and (select count(*)=1 from public.folio_links where id=:'l' and expires_at<=now()),'a reported file can be stopped by its number and is cleaned up next') \g /dev/null
+update public.folio_links set expires_at=now()-interval '1 second',status='ready';
 set role authenticated;select count(folio_begin_link(gen_random_uuid(),1,48,1)) from generate_series(1,9) \g /dev/null
 select expect(refused($$select folio_begin_link(gen_random_uuid(),1,48,1)$$) like 'Your transfer space is full%' and refused($$select folio_begin_sealed(gen_random_uuid(),'bob',1)$$) like 'Your transfer space is full%','links and transfers share one space') \g /dev/null
 reset role;

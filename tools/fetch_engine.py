@@ -2,7 +2,7 @@
 """Collect the PDF engine for build_pwa.py --engine: BentoPDF 2.8.12 plus the text recognition and advanced PDF packs.
 Everything comes from pinned, checked public downloads (about 215 MB).
 Usage: tools/fetch_engine.py OUT"""
-import hashlib, io, sys, tarfile, zipfile
+import hashlib, io, struct, sys, tarfile, zipfile
 from pathlib import Path, PurePosixPath
 from download import download
 BENTOPDF = ('https://github.com/alam00000/bentopdf/releases/download/v2.8.12/dist-simple-2.8.12.zip', '6a8dde12dde0feb834a2bcd3d8d2f63eeda784fa3644b20a8b904a0d43c67334')
@@ -15,6 +15,8 @@ WHEELS = {
  PYPI + '58/8c/d897dcd32a25b58186c968b15ce4324ca029e9d96460de12325314e390be/pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl': '2e1b574c0fd2cb238021033fd3c0f9c4388816638df064e4bfb56d9d81736dc8',
  PYPI + '43/ef/3575cacafe63d7d78b639e815bb3637cd0a66c6365efc5aed636a92cdb12/fonttools-4.69.1-py3-none-any.whl': '20e9dfac71694d9eeae48bb53c877bdf43b914794d69a769940728a1929cc835',
 }
+# ONLYOFFICE's converter. The one that came with the Office editor names no version and matches no published build, so nobody could find its source.
+X2T = ('https://github.com/cryptpad/onlyoffice-x2t-wasm/releases/download/v9.3.0%2B0/x2t.zip', 'c209894d10d96fe1c4912e21fe518dca1bcdc0b4bc40778b4e6886e7227ef001')
 PACKS = {
  NPM + '@bentopdf/gs-wasm/-/gs-wasm-0.1.1.tgz': ('b6f60fa98798d422f9eee421134c158bb8840fb705b6f3e1a29bf1f9dcd983f3', 'folio-advanced/gs', lambda n: True),
  NPM + '@bentopdf/pymupdf-wasm/-/pymupdf-wasm-0.11.16.tgz': ('cd093f8824761031cae51a5f4f7b47e34030e7a000e09030b7871a11a52e73a0', 'folio-advanced/pymupdf', lambda n: not n.startswith(OLD_WHEELS)),
@@ -43,6 +45,13 @@ for url, (sha, folder, keep) in PACKS.items():
             name = PurePosixPath(*PurePosixPath(member.name).parts[1:]).as_posix()
             if member.isfile() and keep(name): save(folder + '/' + name.removeprefix('dist/' if folder == 'folio-ocr' else ''), tar.extractfile(member).read())
 for url, sha in WHEELS.items(): save('folio-advanced/pymupdf/assets/' + url.rsplit('/', 1)[1], get(url, sha).read())
+archive = get(*X2T)
+with zipfile.ZipFile(archive) as z:
+    save('folio-x2t/x2t.js', z.read('x2t.js')); info = z.getinfo('x2t.wasm')
+    # Repacked without compressing again, which would give other bytes on every computer.
+    archive.seek(info.header_offset + 26); lengths = struct.unpack('<HH', archive.read(4)); archive.seek(sum(lengths), 1)
+    if info.compress_type != zipfile.ZIP_DEFLATED: raise SystemExit('x2t.zip is packed in another way than expected')
+    save('folio-x2t/x2t.wasm.gz', b'\x1f\x8b\x08' + bytes(6) + b'\xff' + archive.read(info.compress_size) + struct.pack('<II', info.CRC, info.file_size))
 # The language files are in vendor/tessdata; build_pwa.py puts them here.
 (out / 'folio-ocr/lang').mkdir()
 print('Engine MiB:', round(sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / 2**20, 1))

@@ -26,8 +26,19 @@ known = "NOTICE of the build (9.3.0.133)"
 cpe = "onlyoffice:document_server"
 newer = ["ONLYOFFICE/DocumentServer", "v(\\d+\\.\\d+\\.\\d+)$"]
 inside = "ranuts/document 5baad745"
-note = "The converter x2t is from cryptpad/onlyoffice-x2t-wasm; its own version is not stated anywhere"
 git = ["ONLYOFFICE/sdkjs", "v9.3.0.133", "679a6d70ccb5487924f034cea089ff30daeeb7fd"]
+
+[[part]]
+name = "ONLYOFFICE converter (x2t)"
+words = "ONLYOFFICE core x2t"
+version = "9.3.0"
+license = "AGPL-3.0"
+source = "https://github.com/cryptpad/onlyoffice-x2t-wasm"
+files = ["office-editor/sdkjs/common/wasm/x2t/x2t.js", "office-editor/sdkjs/common/wasm/x2t/x2t.wasm.gz"]
+known = "release v9.3.0+0 of the build, commit 96886ff143e05471144c4426fb304b4d794370d2; core v9.3.0.140"
+cpe = "onlyoffice:document_server"
+inside = "tools/fetch_engine.py"
+newer = ["cryptpad/onlyoffice-x2t-wasm", "v(\\d+\\.\\d+\\.\\d+)\\+\\d+$"]
 
 [[part]]
 name = "ranuts/document"

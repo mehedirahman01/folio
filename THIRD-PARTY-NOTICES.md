@@ -35,6 +35,7 @@ their own licenses. License texts that come with a component stay with it in the
 | [PyMuPDF](https://pymupdf.io) 1.28.2 and [fontTools](https://github.com/fonttools/fonttools) 4.69.1 from PyPI, in place of the versions in that package | AGPL-3.0; MIT |
 | [libheif](https://github.com/strukturag/libheif) with libde265, package [`libheif-js`](https://github.com/catdad-experiments/libheif-js) 1.23.7, in place of heic2any | LGPL-3.0, text beside it in the built site |
 | [Ghostscript](https://ghostscript.com), package `@bentopdf/gs-wasm` 0.1.1 | AGPL-3.0 |
+| [Hyper Compress](https://github.com/alam00000/bentopdf-hyper-compress) 1.0.3, with PDFium and libjpeg-turbo | AGPL-3.0-only; the parts keep their own licenses |
 | [Tesseract.js](https://github.com/naptha/tesseract.js) 7.0.0 and its core | Apache-2.0 |
 | [ranuts/document](https://github.com/ranuts/document), which contains the [ONLYOFFICE](https://github.com/ONLYOFFICE) editors 9.3 by Ascensio System SIA | AGPL-3.0 with additional terms, see `NOTICE` in the built editor |
 | [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) 1.20.1 | MIT |
@@ -49,6 +50,9 @@ their own licenses. License texts that come with a component stay with it in the
 | [keyring](https://github.com/open-source-cooperative/keyring-rs) 3.6 | MIT or Apache-2.0 |
 | The Rust packages they need, with exact versions in `apps/desktop/Cargo.lock`, texts in `apps/desktop/RUST-LICENSES.txt` | each its own, mostly MIT or Apache-2.0 |
 | Microsoft's WebView2 installer, inside the Windows installer | Microsoft's own terms |
+
+The license texts of all parts in the built site, including the fonts of the Office editor, are in `OPEN-SOURCE-LICENSES.txt`. `tools/licenses.py` collects them.
+Where the source code of each part is whose license asks for it, and what about that isn't proven, is in `ci/sources.toml` and on the site in `SOURCE-CODE.txt`.
 
 ONLYOFFICE, LibreOffice, BentoPDF, Microsoft Word, Excel and PowerPoint, Google Drive and other names are trademarks of their
 owners and are used only to describe what Folio works with.

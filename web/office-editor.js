@@ -102,9 +102,12 @@ async function openOfficeEditor(file,isNew=''){
  const locale=/^de/i.test(navigator.language)?'de':'en';frame.src=OFFICE_EDITOR+'?'+new URLSearchParams({embed:'1',embedSave:'1',embedOrigin:location.origin,locale,...(isNew&&!blank?{new:isNew}:{})});
  const freeZoom=holdZoom(d);document.body.append(d);d._leaveForShare=()=>shut();d.showModal()
 }
+/* ONLYOFFICE's own logo, unchanged, to say where the editor comes from. It is their trademark: never use it for Folio itself. */
+const officeMark=()=>{const n=el('p','office-mark muted','Made with ');for(const [kind,file] of [['on-light','logo_s'],['on-dark','logo-white_s']]){const i=el('img',kind);i.src='/office-editor/web-apps/apps/common/main/resources/img/about/'+file+'.svg';i.alt='ONLYOFFICE';i.width=109;i.height=20;n.append(i)}return n};
 function newOfficeDocument(ext){const label=OFFICE_NEW.find(n=>n[0]===ext)[2],name=label+' '+new Date().toLocaleDateString('sv')+'.'+ext;return openOfficeEditor({name,path:(folder?folder+'/':'')+name},ext)}
 function drawOfficeEditPicker(){
  title('Edit Office documents','Word, Excel and PowerPoint files, edited on this device. You can go back to the original for 30 days.');
  const fresh=el('div','buttons office-new');fresh.append(...OFFICE_NEW.map(([ext,label])=>button(label,()=>newOfficeDocument(ext),'secondary')));content.append(fresh);
- content.append(filePicker({types:Object.keys(OFFICE_SAVE_AS),note:'Word, Excel and PowerPoint',use:openOfficeEditor,take:async([f])=>{try{const r=await storeFile((folder?folder+'/':'')+safeName(f.name),f);await refresh();const saved=state.files.find(x=>x.path===r.path);if(saved)openOfficeEditor(saved)}catch(e){toast(e.message)}}}))
+ content.append(filePicker({types:Object.keys(OFFICE_SAVE_AS),note:'Word, Excel and PowerPoint',use:openOfficeEditor,take:async([f])=>{try{const r=await storeFile((folder?folder+'/':'')+safeName(f.name),f);await refresh();const saved=state.files.find(x=>x.path===r.path);if(saved)openOfficeEditor(saved)}catch(e){toast(e.message)}}}));
+ const origin=el('p','muted office-origin','This editor is a changed version of ONLYOFFICE, © Ascensio System SIA. Free software under the AGPL-3.0, without warranty. ');for(const [label,href] of [['Notice','/office-editor/NOTICE'],['License','/office-editor/LICENSE'],['Source code','/SOURCE-CODE.txt']]){const a=el('a','',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';origin.append(a,' ')}const mark=officeMark();mark.classList.add('office-mark-first');content.append(mark,origin)
 }

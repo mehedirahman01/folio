@@ -25,7 +25,7 @@ function stepBack(){
      One panel often closes to open the next, so an entry is only given up after a moment. */
   if(at>want)timer=setTimeout(()=>{const by=at-depthNow();if(by<=0)return settle();moving=setTimeout(()=>{moving=0;at=history.state?.layer||0},4000);history.go(-by)},400)
  };
- let asked=false;noteDepth=()=>{if(asked)return;asked=true;setTimeout(()=>{asked=false;settle()},0)};
+ stepNow=settle;let asked=false;noteDepth=()=>{if(asked)return;asked=true;setTimeout(()=>{asked=false;settle()},0)};
  window.addEventListener('popstate',e=>{
   if(typeof e.state?.layer!=='number'){mark();return} // A link with a # that was opened while Folio is running.
   at=e.state.layer;if(moving){clearTimeout(moving);moving=0;settle();return}

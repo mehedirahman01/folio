@@ -54,7 +54,7 @@ class App:
 def text(data, part): return re.sub('<[^>]+>', '', zipfile.ZipFile(io.BytesIO(data)).read(part).decode())
 
 def word(pw):
-    a = App(pw); original = sample('docx'); a.put('a.docx', original); a.open('a.docx')
+    a = App(pw); original = sample('docx'); a.put('a.docx', original); a.open('a.docx'); expect(a.inner().locator('#header-logo')).to_be_visible()  # ONLYOFFICE asks for its logo to stay
     a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO WELT'); expect(a.page.locator('.office-title span')).to_have_text('Not saved yet')
     a.save(); t = text(a.get('a.docx'), 'word/document.xml'); assert 'HALLO WELT' in t and 'গান' in t, t
     a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('!'); a.back()  # Leaving saves what was typed last.

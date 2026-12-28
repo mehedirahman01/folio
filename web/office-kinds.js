@@ -56,7 +56,7 @@ const officeKinds={
   const soon=(ms=60)=>{clearTimeout(timer);timer=setTimeout(()=>{if(!k.isStopped())k.busy(layout)},ms)};
   const paper=()=>{text=!text;soon(0);k.busy(own.shade)};
   const letterSize=by=>()=>{scale=Math.max(.8,Math.min(2.4,scale+by));if(!text)text=true;soon(0)};
-  const view=()=>[k.tiles(['fit','Fit to screen',()=>{text=true;soon(0)}],['page','Paper',()=>{text=false;soon(0)}],['smaller','Smaller letters',letterSize(-.2),true],['bigger','Larger letters',letterSize(.2),true])];
+  const view=()=>[k.tiles(['fit','Fit to screen',()=>{text=true;soon(0)}],['page','Paper',()=>{text=false;soon(0)}],['smaller','Smaller letters',letterSize(-.2),true],['bigger','Larger letters',letterSize(.2),true]),officeMark()];
   const contents=()=>{
    const m=api.asc_ShowDocumentOutline(),n=el('div','office-list'),total=m?.get_ElementsCount?.()||0;for(let i=0;i<total;i++){const t=(m.get_Text(i)||'').trim();if(!t)continue;const b=button(t,()=>{k.shut();k.busy(()=>m.goto(i))},'link');b.style.paddingLeft=14+Math.max(0,m.get_Level(i))*16+'px';n.append(b)}
    return [n.children.length?n:el('p','muted','Text with the style "Heading 1" to "Heading 9" appears here, so you can jump to it.')]};

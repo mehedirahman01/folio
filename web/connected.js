@@ -7,7 +7,12 @@ function cloudButton(label,fn,style='secondary'){const b=button(label,async()=>{
 function cloudURL(url,host){const u=new URL(url);if(u.protocol!=='https:'||u.hostname!==host)throw Error('Unexpected provider link');return u.href}
 function cloudLink(url,label,host){const a=el('a','',label);a.href=cloudURL(url,host);a.target='_blank';a.rel='noopener noreferrer';return a}
 function cloudPanel(head,sub){const p=el('div','panel product-panel connected-panel');p.append(el('h3','',head),el('p','muted',sub));return p}
-function privacyLink(){const p=el('p','muted'),a=el('a','','Privacy');a.href='/privacy.html';a.target='_blank';a.rel='noopener';p.append(a);return p}
+function privacyLink(legal){const p=el('p','muted');for(const [name,href] of [['Privacy','/privacy.html'],['Rules','/rules.html'],...(legal?[['Legal notice','/legal.html']]:[])]){const a=el('a','',name);a.href=href;a.target='_blank';a.rel='noopener';if(p.childNodes.length)p.append(' · ');p.append(a)}return p}
+/* The number is all that is needed to remove a file. The key of a link stays out of the mail. */
+async function reportFile(id){const {contact}=await connectedCall('status');if(!contact)throw Error('This copy of Folio has no address for reports.');
+ const mail=el('a','link','Write an email');mail.href='mailto:'+contact+'?subject='+encodeURIComponent('Report a file')+'&body='+encodeURIComponent('Number of the file: '+id+'\n\nWhat is in the file, and why should it be removed?\n\n\nMy name:\n');
+ openSheet('Report this file',el('p','muted','Is it against the law, or does it break your rights? Write to '+contact+' with this number and say what is wrong. Folio cannot open the file, so your description matters.'),el('p','report-number',id),mail,cloudButton('Copy the number',async()=>{await navigator.clipboard.writeText(id);toast('Copied',true)}),privacyLink())}
+const reportLink=id=>cloudButton('Report this file',()=>reportFile(id),'link');
 async function drawAccount(){
  title('Account & sync','Use Folio locally, or connect your workspace to your own cloud.');
  const panel=cloudPanel('Your Folio account','Loading account status…');content.append(panel);
@@ -23,10 +28,10 @@ async function drawAccount(){
    /* Without a mail service nobody can create an account by email, so beside Google the form would lead nowhere. */
    if(d.signup||!d.google){const form=el(d.google?'details':'div',d.google?'native-more':'');if(d.google)form.append(el('summary','','Use email and password'));
     form.append(cloudField('Email',email),cloudField('Password',password),cloudButton('Sign in',()=>auth('signin'),d.google?'secondary':'primary'));if(d.signup)form.append(cloudButton('Create account',()=>auth('signup')));else form.append(el('p','muted','New accounts are created by the person who runs this site.'));panel.append(form)}
-   if(d.privacy)panel.append(privacyLink());
+   if(d.privacy)panel.append(privacyLink(d.legal));
    return;
   }
-  panel.append(el('strong','',d.user.email),el('p','muted','You stay signed in on this device until you sign out.'),cloudButton('Switch account',()=>leaveSheet('Switch account',d.sync,async()=>{if(d.google){const r=await connectedCall('google-start');location.assign(r.url)}else{await connectedCall('signout');render()}})),cloudButton('Sign out',()=>leaveSheet('Sign out',d.sync,async()=>{await connectedCall('signout');render()})),cloudButton('Delete account',async()=>{if(!await beforeLeavingDrive()||!confirm('Delete your Folio account for good? This removes your username, devices, transfers and Google Drive connection. Files in this browser and in your Google Drive stay.'))return;await connectedCall('delete-account');toast('Account deleted',true);render()}));if(d.privacy)panel.append(privacyLink());
+  panel.append(el('strong','',d.user.email),el('p','muted','You stay signed in on this device until you sign out.'),cloudButton('Switch account',()=>leaveSheet('Switch account',d.sync,async()=>{if(d.google){const r=await connectedCall('google-start');location.assign(r.url)}else{await connectedCall('signout');render()}})),cloudButton('Sign out',()=>leaveSheet('Sign out',d.sync,async()=>{await connectedCall('signout');render()})),cloudButton('Delete account',async()=>{if(!await beforeLeavingDrive()||!confirm('Delete your Folio account for good? This removes your username, devices, transfers and Google Drive connection. Files in this browser and in your Google Drive stay.'))return;await connectedCall('delete-account');toast('Account deleted',true);render()}));if(d.privacy)panel.append(privacyLink(d.legal));
   const handle=el('span','','…'),named=el('p','account-name'),rename=button('Change',()=>usernameSheet(handle.textContent.slice(1),()=>render()),'link');rename.hidden=true;named.append(el('span','muted','Username '),handle,rename);panel.children[1].after(named);
   try{const info=await connectedCall('account-info');if(!panel.isConnected)return;handle.textContent=info.handle?'@'+info.handle:'not chosen yet';rename.hidden=!info.handle;if(!info.handle)askUsername();$('#device-settings').before(devicesPanel(info))}catch(e){panel.append(el('p','muted',e.message))}
   const drive=cloudPanel('Google Drive','Keep your Folio files in a “Folio” folder in your own Google Drive, and get them on every device where you are signed in.');$('#device-settings').before(drive);
@@ -83,9 +88,9 @@ function linkSheet(){
  const link=arrivedLink;arrivedLink=null;if(!link)return;if(link.broken){toast('This link is not complete. Copy it again, with everything after the #.');return}
  const body=el('div','link-body'),d=openSheet('Someone sent you a file',body);d.classList.add('ask-sheet');
  const opened=x=>{const rows=el('div','line-list'),head=el('div','sheet-file'),text=el('span');text.append(nameLine(x.name),el('small','muted',size(x.blob.size)));head.append(text);
-  rows.append(lineRow('eye','Look at it','',()=>previewUnsaved(x.blob,x.name)),lineRow('file','Save in Folio','In the folder “Received”',async()=>{try{const path=await materializeCloud('Received/'+pathCheck(x.name),x.blob,x.info.hash);d.close();toast('Saved '+path,true);await refresh()}catch(e){toast(e.message)}}),lineRow('download','Download','',()=>downloadBlob(x.blob,x.name)));body.replaceChildren(head,rows,el('p','muted','Folio does not know who made this link. Only open files you expect.'))};
+  rows.append(lineRow('eye','Look at it','',()=>previewUnsaved(x.blob,x.name)),lineRow('file','Save in Folio','In the folder “Received”',async()=>{try{const path=await materializeCloud('Received/'+pathCheck(x.name),x.blob,x.info.hash);d.close();toast('Saved '+path,true);await refresh()}catch(e){toast(e.message)}}),lineRow('download','Download','',()=>downloadBlob(x.blob,x.name)));body.replaceChildren(head,rows,el('p','muted','Folio does not know who made this link. Only open files you expect.'),reportLink(link.id))};
  const ask=bytes=>{const field=cloudInput('Password','password');field.autocomplete='off';const go=cloudButton('Open',async()=>opened(await unlockLink(link,bytes,field.value)),'primary');field.onkeydown=e=>{if(e.key==='Enter')go.click()};body.replaceChildren(el('p','muted','The sender protected this file with a password.'),cloudField('Password',field),go)};
- body.append(el('p','muted','The file is encrypted. It is opened here, on your device. You need no account.'),cloudButton('Open file',async()=>{const x=await fetchLink(link);x.locked?ask(x.locked):opened(x)},'primary'))
+ body.append(el('p','muted','The file is encrypted. It is opened here, on your device. You need no account.'),cloudButton('Open file',async()=>{const x=await fetchLink(link);x.locked?ask(x.locked):opened(x)},'primary'),reportLink(link.id))
 }
 /* ---- username: chosen once after the first sign-in, can be changed later ---- */
 const plainName=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,24);
@@ -187,6 +192,7 @@ function drawShareHome(){
    if(!expired&&!mine&&['ready','received'].includes(t.status))buttons.push(cloudButton('Save copy',()=>take(t),'primary'));
    if(!expired&&!mine&&t.status==='ready')buttons.push(cloudButton('Decline',async()=>{await connectedCall('decline',{id:t.id});await transfers()}));
    if(mine&&t.status!=='cancelled')buttons.push(cloudButton('Revoke',async()=>{if(!confirm('Revoke future access? Downloaded copies cannot be recalled.'))return;await connectedCall('cancel',{id:t.id});await transfers()}));
+   if(!expired&&!mine)buttons.push(reportLink(t.id));
    const row=line(t.file_name,(mine?'To ':'From ')+'@'+(t.peer||'unknown')+' · '+(expired?'expired':t.status)+' · '+(t.sealed?'about ':'')+size(t.file_size),...buttons);if(!mine&&!expired&&t.status==='ready'&&fresh.has(t.id))row.classList.add('is-new');(mine?sent:inbox).append(row)}
   arrivals.shown(data);
   if(!inbox.childElementCount)note(inbox,'Files that other Folio users send you appear here.');nothing()

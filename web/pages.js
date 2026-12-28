@@ -24,6 +24,15 @@ function fitting(f){
 }
 const shareFile=async f=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}};
 function toggleFavourite(f){favs.has(f.path)?favs.delete(f.path):favs.add(f.path);localStorage.setItem('folio-favorites',JSON.stringify([...favs]));render()}
+/* Pressing a file and holding it opens its menu, like the button with the dots; with a mouse the right button does. iPhones report no such
+   press, so Folio times it. Lifting the finger must not tap what has appeared under it. */
+function holdMenu(node,f){
+ let timer=0,from=null,held=false;const stop=()=>{clearTimeout(timer);timer=0},open=()=>{stop();fileSheet(f)};node.classList.add('can-hold');
+ node.addEventListener('pointerdown',e=>{held=false;stop();if(e.pointerType==='mouse'||!e.isPrimary)return;from=[e.clientX,e.clientY];timer=setTimeout(()=>{if(!node.isConnected||document.querySelector('dialog[open]'))return;held=true;navigator.vibrate?.(10);open()},450)});
+ node.addEventListener('pointermove',e=>{if(timer&&Math.hypot(e.clientX-from[0],e.clientY-from[1])>10)stop()});for(const t of ['pointerup','pointercancel'])node.addEventListener(t,stop);
+ node.addEventListener('touchend',e=>{if(held){e.preventDefault();setTimeout(()=>held=false,400)}});node.addEventListener('click',e=>{if(held&&e.detail){held=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+ node.addEventListener('contextmenu',e=>{e.preventDefault();if(!held&&!timer&&!document.querySelector('dialog[open]'))open()})
+}
 /* Everything that can be done with one file. */
 function fileSheet(f){
  const act=run=>fromSheet(()=>{closePreview();run(f)}),head=el('div','sheet-file'),text=el('span');text.append(nameLine(f.name),el('small','muted',size(f.size)+' · '+fileDay(f)));head.append(paper(f),text);
@@ -87,7 +96,7 @@ function drawHome(){
 /* The sheet in the middle is large, its neighbours step back. */
 function fillDeck(deck,under,files){
  deck.tabIndex=0;deck.setAttribute('aria-label','Recent files');let middle=-1,asked=0;
- const cards=files.map((f,i)=>{const b=button('',()=>{if(i===middle)openFile(f,b);else centre(i)},'deck-card');b.setAttribute('aria-label','Open '+f.name);b.append(paper(f));deck.append(b);return b});
+ const cards=files.map((f,i)=>{const b=button('',()=>{if(i===middle)openFile(f,b);else centre(i)},'deck-card');b.setAttribute('aria-label','Open '+f.name);b.append(paper(f));holdMenu(b,f);deck.append(b);return b});
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,place=i=>cards[i].offsetLeft-deck.offsetLeft+cards[i].offsetWidth/2-deck.clientWidth/2,centre=i=>deck.scrollTo({left:place(i),behavior:calm?'auto':'smooth'});
  const settle=()=>{
   asked=0;if(!deck.isConnected)return;const c=deck.scrollLeft+deck.clientWidth/2;let best=0,near=1e9;
@@ -129,9 +138,9 @@ function emptyFiles(box){const d=el('div','empty');d.append(icon('folder'),el('h
 function fileList(files,box=content){
  if(!files.length){emptyFiles(box);return}
  if(docView==='grid'){
-  const shelf=el('div','shelf');for(const f of files){const item=el('div','shelf-item'),open=button('',()=>openFile(f,open),'shelf-open'),hold=el('span','shelf-hold'),dots=button('',()=>fileSheet(f),'round bare');hold.append(paper(f));if(favs.has(f.path))hold.append(el('i','shelf-star','★'));const where=placeMark(f);if(where)hold.append(where);open.append(hold,el('span','two-lines',f.name),el('small','muted',fileDay(f)));open.setAttribute('aria-label','Open '+f.name);dots.append(icon('more'));dots.setAttribute('aria-label','Actions for '+f.name);item.append(open,dots);shelf.append(item)}box.append(shelf);return
+  const shelf=el('div','shelf');for(const f of files){const item=el('div','shelf-item'),open=button('',()=>openFile(f,open),'shelf-open'),hold=el('span','shelf-hold'),dots=button('',()=>fileSheet(f),'round bare');hold.append(paper(f));if(favs.has(f.path))hold.append(el('i','shelf-star','★'));const where=placeMark(f);if(where)hold.append(where);open.append(hold,el('span','two-lines',f.name),el('small','muted',fileDay(f)));open.setAttribute('aria-label','Open '+f.name);dots.append(icon('more'));dots.setAttribute('aria-label','Actions for '+f.name);holdMenu(open,f);item.append(open,dots);shelf.append(item)}box.append(shelf);return
  }
- const list=el('div','file-lines');for(const f of files){const row=el('div','file-line'),open=button('',()=>openFile(f,open),'file-line-open'),mini=el('span','mini'),text=el('span');mini.append(paper(f));const where=placeMark(f);text.append(el('strong','',f.name),el('small','muted',(where?where.title+' · ':'')+(f.path.includes('/')?f.path.split('/').slice(0,-1).join('/')+' · ':'')+fileDay(f)+' · '+size(f.size)));open.append(mini,text);open.setAttribute('aria-label','Open '+f.name);const bin=roundButton('trash','Delete '+f.name,()=>trashFile(f)),dots=roundButton('more','Actions for '+f.name,()=>fileSheet(f));for(const b of [bin,dots])b.classList.add('bare');row.append(open,bin,dots);list.append(row)}box.append(list)
+ const list=el('div','file-lines');for(const f of files){const row=el('div','file-line'),open=button('',()=>openFile(f,open),'file-line-open'),mini=el('span','mini'),text=el('span');mini.append(paper(f));const where=placeMark(f);text.append(el('strong','',f.name),el('small','muted',(where?where.title+' · ':'')+(f.path.includes('/')?f.path.split('/').slice(0,-1).join('/')+' · ':'')+fileDay(f)+' · '+size(f.size)));open.append(mini,text);open.setAttribute('aria-label','Open '+f.name);const bin=roundButton('trash','Delete '+f.name,()=>trashFile(f)),dots=roundButton('more','Actions for '+f.name,()=>fileSheet(f));for(const b of [bin,dots])b.classList.add('bare');holdMenu(open,f);row.append(open,bin,dots);list.append(row)}box.append(list)
 }
 /* ---- Tools ---- */
 /* Related tools share one entry; it opens a panel with a short list. */

@@ -2,6 +2,20 @@
 
 Newest version first.
 
+## Added in v1.19, licenses, rules and origin
+
+| Test | What was tried | Result |
+|---|---|---|
+| `launch_test.py origin`, Chromium at 360 px | Licenses, source code and the Office editor's origin are one tap away, and the texts are on the site, with what isn't proven | Pass |
+| `office_editor_test.py word` and `launch_test.py origin`, and by eye in Word and Excel, light and dark | ONLYOFFICE's logo is in the editor's header, in the phone's panels and on the Office page | Pass |
+| `launch_test.py sealed`, the settings file fails to load once after opening | The person stays signed in and can send; before the repair every action said "Sign in first" | Pass |
+| Office tests with the other converter (x2t 9.3.0), Chromium and WebKitGTK | Word, Excel and PowerPoint open, change and save | Pass |
+| `launch_test.py hold`, Chromium with touch at 360 px, and a mouse | Holding a file opens only its menu on Home and in Files, back closes it, a tap still opens the file, scrolling opens nothing. Not tried on an iPhone | Pass |
+| `launch_test.py back` in Chromium, `webkit_back_test.py` in WebKitGTK | Going back with changes in Edit PDF: the open file stays while Folio asks, after "Stay", and a second time. The version before lost it in Chromium, not in WebKitGTK | Pass |
+| `tests/db/run.sh` | A link stopped by its number no longer opens | Pass |
+
+Not tried: an iPhone, a real report by a stranger. The tests check that texts and links are there, not that they satisfy the law.
+
 ## Added in v1.18, changing text in pictures
 
 | Test | What was tried | Result |

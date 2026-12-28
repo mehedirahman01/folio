@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from desktop_parts import CONTROL, outdated
 from download import download
+import licenses, sources
 ROOT = Path(__file__).resolve().parent.parent; CI = ROOT / 'ci'; KNOWN = CI / 'known-type-remarks.txt'
 TOOLS = Path(os.getenv('FOLIO_TOOLS', Path.home() / '.cache/folio-tools'))
 RELEASES = 'https://github.com/'
@@ -43,6 +44,7 @@ def files():
     config = json.loads((ROOT / 'cloud-config.production.json').read_text()) if (ROOT / 'cloud-config.production.json').is_file() else {}
     bad += [f'cloud-config.production.json: "{k}" looks like a secret' for k, v in config.items() if re.search('secret|service|private', k, re.I) or re.search(r'sb_secret_|GOCSPX-|service_role', str(v))]
     if outdated(): bad.append('ci/desktop-parts.cdx.json does not fit apps/desktop/Cargo.lock. Run tools/desktop_parts.py.')
+    bad += [f'{n}: nobody has looked at this license. Jim decides whether it may go into Folio, see ci/licenses.toml' for n in licenses.unknown()] + [f'{n}: not in OPEN-SOURCE-LICENSES.txt. Run tools/licenses.py.' for n in licenses.lost()] + sources.missing()
     if bad: raise Failed('\n'.join(bad))
     return f'{len(listed)} files'
 def secrets():

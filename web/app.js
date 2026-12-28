@@ -1,5 +1,6 @@
 'use strict';
-const $=s=>document.querySelector(s), content=$('#content'), frame=$('#tool-frame'), screen=$('#tool-screen');
+const $=s=>document.querySelector(s), content=$('#content'), screen=$('#tool-screen');
+let frame=/** @type {HTMLIFrameElement} */($('#tool-frame'));
 const tools=[
  ['to-pdf','Convert to PDF','Word, Excel, photos, e-books and more'],['from-pdf','Convert from PDF','To Word, Excel, pictures or text'],
  ['merge-pdf','Merge PDF','Join files or only some pages','⊕'],['compress-pdf','Compress PDF','Smaller, or under a size you set','⇲'],['split-pdf','Split PDF','Pages, ranges, odd or even','✂︎'],['image-to-pdf','Images to PDF','Photos to pages, shadows removed','▧'],['ocr-pdf','Extract text','Make scans searchable or copy text','T'],['sign-pdf','Sign PDF','Draw, type or use a photo','~'],['organize-pdf','Organize pages','Reorder and remove','▤'],['word-to-pdf','Word to PDF','Convert documents','W'],['pdf-to-word','PDF to Word','Editable document','↔'],['rotate-pdf','Rotate PDF','Fix page orientation','⟳'],['crop-pdf','Crop PDF','Trim margins','⌗'],['deskew-pdf','Straighten scans','Correct tilted pages','∠'],['protect-pdf','Protect PDF','Add a password','▣'],['pdf-to-jpg','PDF to JPG','Pages as images, three sizes','▧'],['add-watermark','Watermark','Text or logo, once or repeated','◇'],['office-pdf','Office to PDF','Any Office document','W'],['excel-to-pdf','Excel to PDF','Convert spreadsheets','W'],['powerpoint-to-pdf','PowerPoint to PDF','Convert presentations','W'],['office-edit','Edit Office document','Word, Excel and PowerPoint','W'],['share-files','Share files','Send online or nearby','W']
@@ -49,7 +50,7 @@ const mainTools=tools.filter(t=>!TOOL_ALIAS[t[0]]);
 const groupIcons={'Pages and layout':'organize','Annotate and design':'pen','Convert to PDF':'convert','Convert from PDF':'image','Security and signatures':'lock','Files and repair':'folder'};
 for(const [group,rows] of toolDirectory)for(const [id,name,desc] of rows)tools.push([id,name,desc,groupIcons[group]]);
 /* The pages on the way to this one, for back.js. A swipe already moves the page, so Folio's own movement would come on top. */
-const trail=['home'];let goingBack=false,noteDepth=()=>{};
+const trail=['home'];let goingBack=false,noteDepth=()=>{},stepNow=()=>{};
 function noteTrail(view){const at=trail.indexOf(view);if(at<0)trail.push(view);else trail.length=at+1}
 /* The movement between pages is in motion.js: the page is asked for its picture before it changes, and the new one is shown after. */
 let pageLeaves=()=>{},pageEnters=node=>{},swiped=false;
@@ -111,9 +112,15 @@ function toolCard(t){const wrap=el('div','tool-tile'),b=button('',()=>openTool(t
 function grid(list){const d=el('div','tools-grid');list.forEach(t=>d.append(toolCard(t)));content.append(d)}
 /* Coming back puts a list where it was; opening a page from the menu starts at the top. */
 const scrolled={};
-/* Going to another page inside the frame would count as a step in the browser's history, so the page is replaced. */
+/* Going to another page inside the frame would count as a step in the browser's history, so the page is replaced. The browser also remembers
+   for each step what a frame showed, and going back would empty an open tool before Folio can ask about unsaved changes. So every tool gets
+   a new frame, made after its own step: the steps before it know nothing of it and leave it alone. */
 let framePage='about:blank';
-function toolFrame(url){framePage=new URL(url,location.origin).href;frame.contentWindow.location.replace(framePage)}
+function toolFrame(url){
+ const before=framePage;framePage=new URL(url,location.origin).href;if(before===framePage&&before==='about:blank')return;
+ if(before!=='about:blank'&&framePage!=='about:blank'){frame.contentWindow.location.replace(framePage);return}
+ stepNow();const next=/** @type {HTMLIFrameElement} */(frame.cloneNode(false));next.removeAttribute('src');if(framePage!=='about:blank')next.src=framePage;next.addEventListener('load',frameLoaded);frame.replaceWith(next);frame=next
+}
 function show(view,back=false){pageLeaves();noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',reports:'Reports',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share',reports:'account'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
 async function openFileTool(f,id,name){try{const r=await fetch('/workspace-api/file?path='+encodeURIComponent(f.path));if(!r.ok)throw Error('Cannot open file');const blob=await r.blob();openTool(id,name,[new File([blob],f.name,{type:extension(f)==='pdf'?'application/pdf':extension(f)==='png'?'image/png':['jpg','jpeg'].includes(extension(f))?'image/jpeg':'application/octet-stream'})])}catch(e){toast(e.message)}}
 /* Edit PDF is two upstream editors behind one switch: marking up pages, and changing the text already there. */
@@ -165,7 +172,8 @@ function coverFrame(file){
  };setTimeout(look,120)
 }
 function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}pageLeaves();if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;editDone=false;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;const first=screen.hidden;screen.hidden=false;if(first)animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;coverFrame(files[0]);toolFrame('/'+id+'.html');if(id==='edit-pdf-text'&&files.length===1)offerPictureText(files[0]);}
-frame.addEventListener('load',()=>{let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&framePage.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===framePage.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}});
+function frameLoaded(){let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&framePage.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===framePage.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}}
+frame.addEventListener('load',frameLoaded);
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.kind==='folio-command'){openPalette();return}if(e.data?.kind==='folio-selected'){if(e.data.files?.[0] instanceof File){editFile=e.data.files[0];outputPick++}return}if(e.data?.kind==='folio-output'&&e.data.blob instanceof Blob){if(editCarry){editCarry(e.data.blob);return}editDone=true;addOutput(e.data);if(/\.pdf$/i.test(e.data.name))editFile=new File([e.data.blob],e.data.name,{type:'application/pdf'})}else if(e.data?.kind==='folio-input-failed'){toast('This tool needs manual file selection. Download the file from your library and select it.')}})
 /* Results of the bundled tools. Some tools hand over several files, one after the other. */
 let outputs=[],outputPick=0;

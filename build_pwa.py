@@ -3,6 +3,7 @@
 import argparse, hashlib, json, shutil, sys, tempfile, zipfile, re
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT/'tools'));import office_fonts, sources
 EXPECTED="6a8dde12dde0feb834a2bcd3d8d2f63eeda784fa3644b20a8b904a0d43c67334"
 p=argparse.ArgumentParser()
 p.add_argument('--engine',type=Path,help='Existing Folio v1.0 or v1.1 installed engine directory')
@@ -30,13 +31,15 @@ for f in ['assets/es-CPD-7Unk.js','assets/compress-D35sJ7VD.js','assets/jszip.mi
  if not (engine/f).is_file():raise SystemExit('Missing pinned engine asset: '+f)
 out.mkdir(parents=True)
 # Copy only required engine subtrees and top-level upstream English tools.
-shutil.copytree(ROOT/'web',out/'workspace',ignore=shutil.ignore_patterns('privacy.html','landing.html'))
+shutil.copytree(ROOT/'web',out/'workspace',ignore=shutil.ignore_patterns('privacy.html','rules.html','legal.html','landing.html'))
 for f in (ROOT/'pwa').glob('*.js'):
  if f.name!='sw-template.js':shutil.copy2(f,out/'workspace'/f.name)
 for folder in ['assets','pdfjs-viewer']:
  shutil.copytree(engine/folder,out/folder)
+# BentoPDF's own terms, offers and addresses are not Folio's; its copyright and license stay, see "About Folio".
+NOT_OURS={'terms.html','licensing.html','kura.html','about.html','contact.html','faq.html'}
 for file in engine.iterdir():
- if file.is_file() and file.suffix.lower() in ('.html','.js','.wasm','.icc','.json','.png','.ico','.svg','.webp','.txt') and file.name not in ('sw.js','index.html','manifest.json','cloud-config.json'):
+ if file.is_file() and file.name not in NOT_OURS and file.suffix.lower() in ('.html','.js','.wasm','.icc','.json','.png','.ico','.svg','.webp','.txt') and file.name not in ('sw.js','index.html','manifest.json','cloud-config.json'):
   shutil.copy2(file,out/file.name)
 # Upstream tool pages are optional advanced screens, preserve attribution.
 shutil.copy2(engine/'index.html',out/'toolkit.html')
@@ -44,15 +47,18 @@ for file in out.glob('*.html'):
  text=file.read_text(encoding='utf-8')
  text=re.sub(r'<script src="/assets/language-redirect[^>]*></script>','',text) # Only English pages are bundled.
  if '<head>' in text:text=text.replace('<head>','<head><script src="/workspace/bridge.js"></script>',1)
+ text=text.replace('href="/licensing#','href="https://bentopdf.com/licensing#')
+ if m:=re.search(r'href="/(?:'+'|'.join(n[:-5] for n in sorted(NOT_OURS))+r')(?:\.html)?["#]',text):raise SystemExit(f'{file.name}: still links to a page of BentoPDF that Folio leaves out: {m[0]}')
  file.write_text(text,encoding='utf-8')
 (out/'404.html').write_text('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found · Folio</title><style>body{font:16px system-ui;display:grid;place-content:center;min-height:90vh;text-align:center;color-scheme:light dark}</style><h1>Page not found</h1><p><a href="/workspace/">Open Folio</a></p></html>')
 conf=json.loads(a.cloud_config.read_text()) if a.cloud_config else {}
 # First visits see what Folio is. After that the service worker opens the workspace at once.
 page=(ROOT/'web/landing.html').read_text(encoding='utf-8');tag=conf.get('google_verification','')
 if not re.fullmatch(r'[\w-]*',tag):raise SystemExit('google_verification: only the code itself, not the whole tag')
-page=page.replace('{{verification}}',f'<meta name="google-site-verification" content="{tag}">' if tag else '').replace('{{privacy}}','<a href="/privacy.html">Privacy</a> · ' if conf.get('operator') and conf.get('contact') else '')
+page=page.replace('{{verification}}',f'<meta name="google-site-verification" content="{tag}">' if tag else '').replace('{{privacy}}','<a href="/privacy.html">Privacy</a> · <a href="/rules.html">Rules</a> · '+('<a href="/legal.html">Legal notice</a> · ' if conf.get('address') else '') if conf.get('operator') and conf.get('contact') else '')
 (out/'index.html').write_text(page,encoding='utf-8')
 shutil.copy2(ROOT/'UPSTREAM-BENTOPDF-LICENSE.txt',out/'UPSTREAM-BENTOPDF-LICENSE.txt')
+shutil.copy2(ROOT/'OPEN-SOURCE-LICENSES.txt',out/'OPEN-SOURCE-LICENSES.txt');(out/'SOURCE-CODE.txt').write_text(sources.text(),encoding='utf-8')
 shutil.copytree(ROOT/'icons',out/'icons')
 # Upstream workers and favicons that the engine directory may lack; several advanced tools fail without them.
 for folder in ['workers','images']:
@@ -137,6 +143,10 @@ for f,text in users.items():f.write_text(text,encoding='utf-8')
 for f in (out/'assets').glob('*.js'):
  for m in re.finditer(r'import\{([^}]*)\}from"\./'+re.escape(shared)+'"',f.read_text(encoding='utf-8')):
   if gone&{x.split(' as ')[0] for x in m[1].split(',')}:raise SystemExit(f'{f.name}: still uses the old es-toolkit')
+# The second way to lay out a diagram is elkjs, under the EPL-2.0, which doesn't go together with the AGPL. The usual way draws those diagrams too.
+layout,=(out/'assets').glob('dagre-*.js');elk,=(out/'assets').glob('elk-*.js')
+if not elk.read_text(encoding='utf-8').rstrip().endswith('export{eee as render};') or ' as render' not in layout.read_text(encoding='utf-8')[-400:]:raise SystemExit('The diagram layouts are not the expected files, check the engine version')
+elk.write_text('export{render}from"./'+layout.name+'";',encoding='utf-8')
 def cut(pattern,start,end,between):
  """Replaces everything from start up to end."""
  f,=(out/'assets').glob(pattern);text=f.read_text(encoding='utf-8')
@@ -158,7 +168,7 @@ shutil.copy2(engine/'folio-heic/libheif-wasm/LICENSE',out/'assets/libheif-LICENS
 # AGPL-3.0: offer the corresponding source of this build from the site itself.
 SOURCE=['apps','tools','web','pwa','icons','tests','supabase','vendor','docs']
 with zipfile.ZipFile(out/'folio-source.zip','w',zipfile.ZIP_DEFLATED) as z:
- for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[ROOT/'ci'/n for n in ('engines.toml','engine-files.sha256','bundled-parts.cdx.json')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and not {'__pycache__','target','site','gen','node_modules'}&set(x.relative_to(ROOT).parts)]):
+ for f in sorted([x for x in ROOT.iterdir() if x.is_file() and x.suffix in ('.py','.md','.txt','.sh') or x.name in ('cloud-config.example.json','LICENSE','.gitignore')]+[ROOT/'ci'/n for n in ('engines.toml','engine-files.sha256','bundled-parts.cdx.json','licenses.toml','sources.toml','office-fonts.json')]+[x for d in SOURCE for x in (ROOT/d).rglob('*') if x.is_file() and not {'__pycache__','target','site','gen','node_modules'}&set(x.relative_to(ROOT).parts)]):
   if f.name=='CLAUDE.md' or 'internal' in f.relative_to(ROOT).parts:continue # Working notes, not source.
   info=zipfile.ZipInfo('folio-source/'+f.relative_to(ROOT).as_posix(),(2026,1,1,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;z.writestr(info,f.read_bytes())
 manifest={'id':'/workspace/','name':'Folio — Document Workspace','short_name':'Folio','start_url':'/workspace/','scope':'/','display':'standalone','background_color':'#f6f6f7','theme_color':'#202020','icons':[{'src':f'/icons/icon-{s}.png','sizes':f'{s}x{s}','type':'image/png','purpose':'any'} for s in [192,512]]}
@@ -170,13 +180,14 @@ if a.cloud_config:
  if d['anon_key'].count('.')==2:
   import base64
   if json.loads(base64.urlsafe_b64decode(d['anon_key'].split('.')[1]+'===')).get('role')!='anon':raise SystemExit('Never publish a privileged key')
- (out/'cloud-config.json').write_text(json.dumps({'url':d['url'],'anon_key':d['anon_key'],'email_signup':bool(d.get('email_signup')),'privacy':bool(d.get('operator') and d.get('contact')),**({'google_client_id':d['google_client_id']} if d.get('google_client_id') else {})}))
- # The privacy page needs a real name and contact, so it only exists once they are filled in.
+ (out/'cloud-config.json').write_text(json.dumps({'url':d['url'],'anon_key':d['anon_key'],'email_signup':bool(d.get('email_signup')),'privacy':bool(d.get('operator') and d.get('contact')),'contact':d.get('contact',''),'legal':bool(d.get('operator') and d.get('contact') and d.get('address')),**({'google_client_id':d['google_client_id']} if d.get('google_client_id') else {})}))
+ # These pages need a real name and contact, and the legal notice a postal address, so they only exist once those are filled in.
  if d.get('operator') and d.get('contact'):
   import html
-  page=(ROOT/'web/privacy.html').read_text(encoding='utf-8')
-  for key in ('operator','contact'):page=page.replace('{{'+key+'}}',html.escape(d[key]))
-  (out/'privacy.html').write_text(page,encoding='utf-8')
+  for name in ('privacy.html','rules.html',*(['legal.html'] if d.get('address') else [])):
+   page=(ROOT/'web'/name).read_text(encoding='utf-8')
+   for key in ('operator','contact','address'):page=page.replace('{{'+key+'}}',html.escape(d.get(key,'')).replace('\n','<br>'))
+   (out/name).write_text(page,encoding='utf-8')
 # A preview must not be mistaken for the real site.
 if a.label:
  import html as escaper
@@ -226,7 +237,7 @@ packs={}
 def files_under(folder):return sorted(p for p in (out/folder).rglob('*') if p.is_file())
 def add_pack(id,paths):
  if paths:packs[id]={'files':['/'+p.relative_to(out).as_posix() for p in paths],'bytes':sum(p.stat().st_size for p in paths)}
-core=files_under('assets')+files_under('pdfjs-viewer')+files_under('workers')+files_under('images')+files_under('fonts')+[x for x in out.iterdir() if x.is_file() and x.name not in ('index.html','_headers','manifest.webmanifest','cloud-config.json','folio-source.zip')]
+core=files_under('assets')+files_under('pdfjs-viewer')+files_under('workers')+files_under('images')+files_under('fonts')+[x for x in out.iterdir() if x.is_file() and x.name not in ('index.html','_headers','manifest.webmanifest','cloud-config.json','folio-source.zip','OPEN-SOURCE-LICENSES.txt','SOURCE-CODE.txt')]
 add_pack('core',sorted(set(core)))
 for id,folder in [('office','libreoffice-wasm'),('ocr','folio-ocr'),('advanced','folio-advanced')]:
  if (engine/folder).is_dir():
@@ -257,6 +268,16 @@ if a.office_editor:
   new=library(name,{'requirejs':'require.js','underscore':'underscore-umd-min.js'}[name]);was=f.read_text(encoding='utf-8')
   if old not in was and was!=new:raise SystemExit(f'{f.name}: not the expected version, check the Office editor')
   f.write_text(new,encoding='utf-8')
+ for f in (engine/'folio-x2t').iterdir():shutil.copy2(f,out/'office-editor/sdkjs/common/wasm/x2t'/f.name)
+ catalogue=out/'office-editor/sdkjs/common/AllFonts.js';text,gone=office_fonts.without(catalogue.read_text(encoding='utf-8'));catalogue.write_text(text,encoding='utf-8')
+ for name in gone:(out/'office-editor/fonts'/name).unlink(missing_ok=True)
+ # The project this build comes from hides ONLYOFFICE's logo. ONLYOFFICE asks for it to stay, so Folio shows it where it belongs, in the header and in About.
+ editor=out/'office-editor';hidden='#header-logo, .brand-logo, .asc-about-office, #id-about-company-logo { display: none !important; }';screens=[editor/'web-apps/apps'/f'{k}editor/main/index.html' for k in ('document','spreadsheet','presentation')];shown='Folio shows the logo of ONLYOFFICE again, in the header and in About.\n'
+ for f in [next(f for f in (editor/'assets').glob('document-*.js') if 'oo-local-chrome-css' in f.read_text(encoding='utf-8')),*screens]:
+  text=f.read_text(encoding='utf-8')
+  if hidden not in text and 'id-about-licensor-logo' not in text:raise SystemExit(f'{f.name}: the rules for the logo changed, check the Office editor')
+  f.write_text(text.replace(hidden,''),encoding='utf-8')
+ changes=editor/'FOLIO-CHANGES.txt';text=changes.read_text(encoding='utf-8');changes.write_text(text if shown in text else text+shown,encoding='utf-8')
  # Previews and tests get the editor from the published site, so they have to know every file as this build leaves it.
  known={}
  for line in (ROOT/'tools/parts.sha256').read_text().splitlines():

@@ -4711,32 +4711,6 @@
   },
   {
    "type": "library",
-   "name": "elkjs",
-   "version": "0.9.3",
-   "description": "through BentoPDF 2.8.12",
-   "hashes": [
-    {
-     "alg": "SHA-512",
-     "content": "7ff65e5af5bf0425db84611fd548e9dbd1004a8fe59351439c44e034ac09aec56f199854582672837c4b26302cc5f3a6b7c2a3b301e623913009070f32939885"
-    }
-   ],
-   "licenses": [
-    {
-     "license": {
-      "name": "EPL-2.0"
-     }
-    }
-   ],
-   "purl": "pkg:npm/elkjs@0.9.3",
-   "externalReferences": [
-    {
-     "type": "distribution",
-     "url": "https://registry.npmjs.org/elkjs/-/elkjs-0.9.3.tgz"
-    }
-   ]
-  },
-  {
-   "type": "library",
    "name": "entities",
    "version": "8.1.0",
    "description": "through BentoPDF 2.8.12",
@@ -9033,11 +9007,11 @@
    "type": "library",
    "name": "ONLYOFFICE editors",
    "version": "9.3.0",
-   "description": "in ranuts/document 5baad745. version from: NOTICE of the build (9.3.0.133). The converter x2t is from cryptpad/onlyoffice-x2t-wasm; its own version is not stated anywhere",
+   "description": "in ranuts/document 5baad745. version from: NOTICE of the build (9.3.0.133)",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "f934539acc14623ced351e3a068f4f85f4afa780b4b0a6cfca8f0743e9a163dc"
+     "content": "4499ba1fcf926a81603c393d330c0f3cdaba3322d8d908fc421827973243ead4"
     }
    ],
    "licenses": [
@@ -9061,13 +9035,43 @@
   },
   {
    "type": "library",
+   "name": "ONLYOFFICE converter (x2t)",
+   "version": "9.3.0",
+   "description": "in tools/fetch_engine.py. version from: release v9.3.0+0 of the build, commit 96886ff143e05471144c4426fb304b4d794370d2; core v9.3.0.140",
+   "hashes": [
+    {
+     "alg": "SHA-256",
+     "content": "32beb55b4966bb617b7c2b57140f00561591cc8205f4ebbfeb261f4d45be4759"
+    }
+   ],
+   "licenses": [
+    {
+     "license": {
+      "name": "AGPL-3.0"
+     }
+    }
+   ],
+   "cpe": "cpe:2.3:a:onlyoffice:document_server:9.3.0:*:*:*:*:*:*:*",
+   "properties": [
+    {
+     "name": "folio:source",
+     "value": "https://github.com/cryptpad/onlyoffice-x2t-wasm"
+    },
+    {
+     "name": "folio:files",
+     "value": "office-editor/sdkjs/common/wasm/x2t/x2t.js, office-editor/sdkjs/common/wasm/x2t/x2t.wasm.gz (2 program files)"
+    }
+   ]
+  },
+  {
+   "type": "library",
    "name": "ranuts/document",
    "version": "5baad74592a170ed0fef7ac6dbbfc3b7d9d5a07c",
    "description": "version from: FOLIO-CHANGES.txt. A commit, not a version",
    "hashes": [
     {
      "alg": "SHA-256",
-     "content": "df97239aa05137a114f67425f40be016511d55378b62b18777acbb61c1398b65"
+     "content": "fce29bac8232c47f8d7fc576f0607667db4be8491d111f7572ffec44343a75fc"
     }
    ],
    "licenses": [

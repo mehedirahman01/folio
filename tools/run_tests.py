@@ -6,7 +6,7 @@
   tools/run_tests.py list           what "full" consists of
 Sections are read from the test files, so a new one is included by itself. A failed test is never repeated to make it pass.
 JOBS sets how many run at once (default: one per processor core), PORT the local address (default 8790)."""
-import ast, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
+import ast, os, re, shutil, signal, socket, subprocess, sys, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; TESTS = ROOT / 'tests'; PORT = os.getenv('PORT', '8790'); JOBS = int(os.getenv('JOBS', os.cpu_count() or 2))
@@ -52,6 +52,8 @@ def main():
     if missing := [t for t in CRITICAL if t not in every]: sys.exit('These critical tests no longer exist: ' + ', '.join(missing))
     if kind != 'only': tests = CRITICAL if kind == 'critical' else share(every, *map(int, part.split('/')))
     if not (ROOT / 'dist-web/pwa-catalog.json').is_file(): sys.exit('Build first: tools/dev.sh build')
+    with socket.socket() as line:  # a forgotten server there would be tested instead of this build
+        if line.connect_ex(('127.0.0.1', int(PORT))) == 0: sys.exit(f'Something already answers on port {PORT}. Stop it, or set PORT to another one.')
     shutil.rmtree(ROOT / 'test-results', ignore_errors=True); (ROOT / 'test-results').mkdir()
     server = subprocess.Popen(['npx', '--yes', WRANGLER, 'pages', 'dev', 'dist-web', '--port', PORT, '--ip', '127.0.0.1'], cwd=ROOT, stdin=subprocess.DEVNULL, start_new_session=True,
                               env={**os.environ, 'CI': '1', 'WRANGLER_SEND_METRICS': 'false'}, stdout=(ROOT / 'test-results/server.txt').open('w'), stderr=subprocess.STDOUT)

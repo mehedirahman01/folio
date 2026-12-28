@@ -1,0 +1,223 @@
+# Licenses that were looked at and fit together with the AGPL. A part with any other license stops the checks until Jim has decided.
+accepted = [
+  "(BSD-3-Clause OR GPL-2.0)",
+  "(MIT AND Zlib)",
+  "(MIT OR Apache-2.0)",
+  "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "(MIT OR GPL-3.0-or-later)",
+  "(MPL-2.0 OR Apache-2.0)",
+  "0BSD",
+  "0BSD OR MIT OR Apache-2.0",
+  "AGPL-3.0",
+  "AGPL-3.0-only",
+  "Apache-2.0",
+  "Apache-2.0 / MIT",
+  "Apache-2.0 AND MIT",
+  "Apache-2.0 OR MIT",
+  "BSD-2-Clause",
+  "BSD-2-Clause and MIT",
+  "BSD-3-Clause",
+  "BSD-3-Clause AND MIT",
+  "BSD-3-Clause and AGPL-3.0",
+  "BSD-3-Clause/MIT",
+  "CC0-1.0 OR MIT-0 OR Apache-2.0",
+  "IJG and BSD-3-Clause",
+  "ISC",
+  "LGPL-2.1",
+  "LGPL-3.0",
+  "MIT",
+  "MIT OR Apache-2.0",
+  "MIT OR Apache-2.0 OR Zlib",
+  "MIT OR SEE LICENSE IN FEEL-FREE.md",
+  "MIT OR Zlib OR Apache-2.0",
+  "MIT-0",
+  "MIT/Apache-2.0",
+  "MPL-2.0",
+  "OFL-1.1",
+  "PSF-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Unlicense OR MIT",
+  "Unlicense/MIT",
+  "Zlib",
+  "Zlib OR Apache-2.0 OR MIT",
+  "libpng-2.0",
+  "libtiff",
+]
+
+# License texts that tools/licenses.py can't find in a package. texts: addresses of the text in the original source, at the version Folio has.
+# only: the package itself isn't read. holder: nobody published the text, the package only names its license; then the usual text with this name.
+[xlsx]
+only = true
+texts = ["https://raw.githubusercontent.com/SheetJS/sheetjs/github/LICENSE"]
+["SheetJS in the Office editor"]
+only = true
+texts = ["https://raw.githubusercontent.com/SheetJS/sheetjs/github/LICENSE"]
+[LibreOffice]
+texts = ["https://raw.githubusercontent.com/LibreOffice/core/libreoffice-24.8.7.2/COPYING.MPL", "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-24.8.7.2/COPYING.LGPL"]
+["ONLYOFFICE editors"]
+texts = ["https://raw.githubusercontent.com/ONLYOFFICE/sdkjs/v9.3.0.133/LICENSE.txt", "https://raw.githubusercontent.com/ranuts/document/5baad74592a170ed0fef7ac6dbbfc3b7d9d5a07c/NOTICE"]
+["ONLYOFFICE converter (x2t)"]
+texts = ["https://raw.githubusercontent.com/ONLYOFFICE/core/v9.3.0.140/LICENSE.txt"]
+["ranuts/document"]
+texts = ["https://raw.githubusercontent.com/ranuts/document/5baad74592a170ed0fef7ac6dbbfc3b7d9d5a07c/LICENSE"]
+["PDFium in EditCore"]
+texts = ["https://raw.githubusercontent.com/chromium/chromium/main/LICENSE"]
+["PDFium in hyper-compress"]
+texts = ["https://raw.githubusercontent.com/chromium/chromium/main/LICENSE"]
+[Ghostscript]
+texts = ["https://raw.githubusercontent.com/ArtifexSoftware/ghostpdl/ghostpdl-10.06.0/LICENSE"]
+[MuPDF]
+texts = ["https://raw.githubusercontent.com/ArtifexSoftware/mupdf/1.28.2/COPYING"]
+[Python]
+texts = ["https://raw.githubusercontent.com/python/cpython/v3.13.2/LICENSE"]
+[Pyodide]
+texts = ["https://raw.githubusercontent.com/pyodide/pyodide/0.28.0a3/LICENSE"]
+[qpdf]
+texts = ["https://raw.githubusercontent.com/qpdf/qpdf/v12.2.0/LICENSE.txt", "https://raw.githubusercontent.com/qpdf/qpdf/v12.2.0/NOTICE.md"]
+["libjpeg-turbo in qpdf"]
+texts = ["https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.1/LICENSE.md", "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/2.1.1/README.ijg"]
+["libjpeg-turbo in hyper-compress"]
+texts = ["https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.1.0/LICENSE.md", "https://raw.githubusercontent.com/libjpeg-turbo/libjpeg-turbo/3.1.0/README.ijg"]
+[Tesseract]
+texts = ["https://raw.githubusercontent.com/tesseract-ocr/tesseract/5.1.0/LICENSE", "https://raw.githubusercontent.com/DanBloomberg/leptonica/1.82.0/leptonica-license.txt"]
+[libvips]
+texts = ["https://raw.githubusercontent.com/libvips/libvips/v8.18.1/LICENSE"]
+[LibTIFF]
+texts = ["https://gitlab.com/libtiff/libtiff/-/raw/v4.7.1/LICENSE.md"]
+[libpng]
+texts = ["https://raw.githubusercontent.com/pnggroup/libpng/v1.6.55/LICENSE"]
+[libwebp]
+texts = ["https://raw.githubusercontent.com/webmproject/libwebp/v1.6.0/COPYING"]
+[Expat]
+texts = ["https://raw.githubusercontent.com/libexpat/libexpat/R_2_7_5/COPYING"]
+[GLib]
+texts = ["https://raw.githubusercontent.com/GNOME/glib/2.88.0/LICENSES/LGPL-2.1-or-later.txt"]
+[libexif]
+texts = ["https://raw.githubusercontent.com/libexif/libexif/v0.6.25/COPYING"]
+["Little CMS"]
+texts = ["https://raw.githubusercontent.com/mm2/Little-CMS/lcms2.18/LICENSE"]
+[CGIF]
+texts = ["https://raw.githubusercontent.com/dloebl/cgif/v0.5.2/LICENSE"]
+[libultrahdr]
+texts = ["https://raw.githubusercontent.com/google/libultrahdr/v1.4.0/LICENSE"]
+[libimagequant]
+texts = ["https://raw.githubusercontent.com/lovell/libimagequant/v2.4.1/COPYRIGHT"]
+[zlib-ng]
+texts = ["https://raw.githubusercontent.com/zlib-ng/zlib-ng/2.3.3/LICENSE.md"]
+[libffi]
+texts = ["https://raw.githubusercontent.com/libffi/libffi/v3.5.2/LICENSE"]
+[libheif]
+texts = ["https://raw.githubusercontent.com/strukturag/libheif/v1.23.7/COPYING", "https://raw.githubusercontent.com/strukturag/libde265/master/COPYING"]
+["OpenCV in MediaPipe"]
+texts = ["https://raw.githubusercontent.com/opencv/opencv/4.10.0/LICENSE"]
+["MODNet model"]
+texts = ["https://raw.githubusercontent.com/ZHKKKe/MODNet/master/LICENSE"]
+["Face Landmarker model"]
+texts = ["https://raw.githubusercontent.com/google-ai-edge/mediapipe/v0.10.18/LICENSE"]
+["OpenJPEG and qcms in PDF.js"]
+texts = ["https://raw.githubusercontent.com/uclouvain/openjpeg/v2.5.3/LICENSE", "https://raw.githubusercontent.com/FirefoxGraphics/qcms/master/COPYING"]
+[BentoPDF]
+texts = ["https://raw.githubusercontent.com/alam00000/bentopdf/v2.8.12/LICENSE"]
+["Tesseract language data"]
+texts = ["https://raw.githubusercontent.com/tesseract-ocr/tessdata/main/LICENSE"]
+["DocCornerNet model"]
+texts = ["https://raw.githubusercontent.com/mapo80/DocCornerNet-CoordClass/main/LICENSE"]
+["@lit-labs/ssr-dom-shim"]
+texts = ["https://raw.githubusercontent.com/lit/lit/main/LICENSE"]
+["@mediapipe/tasks-vision"]
+texts = ["https://raw.githubusercontent.com/google-ai-edge/mediapipe/v0.10.18/LICENSE"]
+["MediaPipe Tasks Vision"]
+texts = ["https://raw.githubusercontent.com/google-ai-edge/mediapipe/v0.10.18/LICENSE"]
+["@nodable/entities"]
+texts = ["https://raw.githubusercontent.com/nodable/val-parsers/main/LICENSE"]
+["bentopdf-pdfium"]
+texts = ["https://raw.githubusercontent.com/alam00000/bentopdf/v2.8.12/LICENSE"]
+["bentopdf-viewer"]
+texts = ["https://raw.githubusercontent.com/embedpdf/embed-pdf-viewer/main/LICENSE"]
+["blob"]
+texts = ["https://raw.githubusercontent.com/webmodules/blob/master/LICENSE"]
+["fontkit"]
+texts = ["https://raw.githubusercontent.com/foliojs/fontkit/master/LICENSE"]
+["@pdf-lib/fontkit"]
+texts = ["https://raw.githubusercontent.com/foliojs/fontkit/master/LICENSE"]
+["pdf-fontkit"]
+texts = ["https://raw.githubusercontent.com/foliojs/fontkit/master/LICENSE"]
+["isarray"]
+texts = ["https://raw.githubusercontent.com/juliangruber/isarray/master/LICENSE"]
+["requirejs"]
+texts = ["https://raw.githubusercontent.com/requirejs/requirejs/2.3.8/LICENSE"]
+["RequireJS"]
+texts = ["https://raw.githubusercontent.com/requirejs/requirejs/2.3.8/LICENSE"]
+["rete"]
+texts = ["https://raw.githubusercontent.com/retejs/rete/v2.0.6/LICENSE"]
+["rete-area-plugin"]
+texts = ["https://raw.githubusercontent.com/retejs/area-plugin/main/LICENSE"]
+["rete-connection-plugin"]
+texts = ["https://raw.githubusercontent.com/retejs/connection-plugin/main/LICENSE"]
+["rete-engine"]
+texts = ["https://raw.githubusercontent.com/retejs/engine/main/LICENSE"]
+["rete-render-utils"]
+texts = ["https://raw.githubusercontent.com/retejs/render-utils/main/LICENSE"]
+["@retejs/lit-plugin"]
+texts = ["https://raw.githubusercontent.com/retejs/rete/v2.0.6/LICENSE"]
+["tr46"]
+texts = ["https://raw.githubusercontent.com/jsdom/tr46/main/LICENSE.md"]
+["pymupdf4llm"]
+texts = ["https://raw.githubusercontent.com/alam00000/bentopdf/v2.8.12/LICENSE"]
+["@matbee/libreoffice-converter"]
+texts = ["https://raw.githubusercontent.com/LibreOffice/core/libreoffice-24.8.7.2/COPYING.MPL"]
+["@napi-rs/canvas-android-arm64"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-darwin-arm64"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-darwin-x64"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-arm-gnueabihf"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-arm64-gnu"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-arm64-musl"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-riscv64-gnu"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-x64-gnu"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-linux-x64-musl"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-win32-arm64-msvc"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["@napi-rs/canvas-win32-x64-msvc"]
+texts = ["https://raw.githubusercontent.com/Brooooooklyn/canvas/main/LICENSE"]
+["onnxruntime-web"]
+texts = ["https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/LICENSE", "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/ThirdPartyNotices.txt"]
+["ONNX Runtime Web"]
+texts = ["https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/LICENSE", "https://raw.githubusercontent.com/microsoft/onnxruntime/v1.20.1/ThirdPartyNotices.txt"]
+["brotli"]
+holder = "Devon Govett"
+["dfa"]
+holder = "Devon Govett"
+["@neslinesli93/qpdf-wasm"]
+holder = "the authors of @neslinesli93/qpdf-wasm"
+license = "ISC"
+
+# The fonts of the Office editor (ci/office-fonts.json). kinds: words in a font's own notice, and the license they mean. named: fonts that don't say it themselves.
+# source: GPL and LGPL fonts also need an address of their source.
+[fonts]
+kinds = [["ubuntu font licen", "Ubuntu-font-1.0"], ["open font license", "OFL-1.1"], ["ofl", "OFL-1.1"], ["apache", "Apache-2.0"], ["arphic", "Arphic-1999"], ["ipa_font_license", "IPA"], ["bitstream", "Bitstream-Vera"], ["lesser general public", "LGPL-2.1-only"], ["version 3 of the license", "GPL-3.0-only"], ["free for any use", ""]]
+[fonts.named]
+ASCW3 = "AGPL-3.0-only"
+"Liberation Sans Narrow" = "GPL-2.0-only"
+NanumGothic = "OFL-1.1"
+NanumMyeongjo = "OFL-1.1"
+OpenSymbol = "LGPL-3.0-only"
+[fonts.source]
+ASCW3 = "https://github.com/ONLYOFFICE/core-fonts"
+"Liberation Sans Narrow" = "https://github.com/liberationfonts/liberation-sans-narrow"
+OpenSymbol = "https://github.com/LibreOffice/core/tree/master/extras/source/truetype/symbol"
+FreeMono = "https://ftp.gnu.org/gnu/freefont/"
+FreeSans = "https://ftp.gnu.org/gnu/freefont/"
+FreeSerif = "https://ftp.gnu.org/gnu/freefont/"
+"Khmer OS" = "http://www.khmeros.info"
+"Khmer OS System" = "http://www.khmeros.info"
+"Tibetan Machine Uni" = "https://collab.its.virginia.edu/wiki/tibetan-script/Tibetan%20Machine%20Uni.html"

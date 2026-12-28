@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.19
+
+Folio shows its licenses, rules and origin more clearly, and shared files can be reported.
+
+- Press a file on Home or in Files and hold it to open its menu. On a computer the right mouse button does the same. The button with the dots stays.
+- Going back while a PDF is open in Edit PDF no longer throws away the changes before Folio has asked. This happened in Chrome and browsers like it.
+- One moment without internet while Folio opens no longer leaves you signed out until it is opened again.
+- "Report this file" for encrypted links and files sent to you, and a page with the rules for sharing.
+- "About Folio" names the people behind Folio and BentoPDF, the missing warranty and the licenses of all parts, collected in one file.
+- The privacy page names what was missing: the key for Google Drive, settings in the browser, how long logs are kept and who reads reports.
+- Pages that BentoPDF wrote about itself are no longer part of the site.
+- The Office page and the editor show the logo of ONLYOFFICE, which the editor comes from.
+- Fonts with unclear or unsuitable licenses are gone from the Office editor. Documents that name one of them are shown with a similar font.
+- The converter for Office files comes from a published build, so its source can be found.
+
 ## 1.18
 
 Change text now works in scans and other PDFs whose pages are only pictures.

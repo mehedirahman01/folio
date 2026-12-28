@@ -1,0 +1,67 @@
+# Where the source of each part is whose license asks for it (AGPL, GPL, LGPL, MPL). tools/sources.py writes SOURCE-CODE.txt for the site from this list
+# and checks every address every week. parts: names in ci/bundled-parts.cdx.json. at: exact versions, never a moving address if there is another.
+# open: what isn't proven. It is shown to everyone, so nobody takes a guess for a fact.
+
+[[source]]
+name = "BentoPDF 2.8.12"
+parts = ["BentoPDF"]
+at = ["https://codeload.github.com/alam00000/bentopdf/tar.gz/refs/tags/v2.8.12"]
+
+[[source]]
+name = "ONLYOFFICE editors 9.3.0"
+parts = ["ONLYOFFICE editors", "ranuts/document"]
+at = ["https://codeload.github.com/ranuts/document/tar.gz/5baad74592a170ed0fef7ac6dbbfc3b7d9d5a07c", "https://codeload.github.com/ONLYOFFICE/sdkjs/tar.gz/679a6d70ccb5487924f034cea089ff30daeeb7fd", "https://codeload.github.com/ONLYOFFICE/web-apps/tar.gz/refs/tags/v9.3.0.133"]
+open = "ranuts/document contains the finished editors, built by somebody else, and says that they are version 9.3.0.133 without changes. That can not be checked from outside."
+
+[[source]]
+name = "ONLYOFFICE converter (x2t) 9.3.0"
+parts = ["ONLYOFFICE converter (x2t)"]
+at = ["https://codeload.github.com/cryptpad/onlyoffice-x2t-wasm/tar.gz/96886ff143e05471144c4426fb304b4d794370d2"]
+
+[[source]]
+name = "LibreOffice 24.8.8"
+parts = ["LibreOffice", "@matbee/libreoffice-converter"]
+at = ["https://codeload.github.com/matbeedotcom/libreoffice-document-converter/tar.gz/1bfae4a495b9fb17a0e6b20a13d0ad30ad58d343", "https://codeload.github.com/LibreOffice/core/tar.gz/refs/heads/libreoffice-24-8"]
+open = "The build takes the branch libreoffice-24-8, not a fixed version. The program calls itself 24.8.8.0.0+. The exact commit is not stated anywhere."
+
+[[source]]
+name = "Ghostscript 10.06.0"
+parts = ["Ghostscript", "@bentopdf/gs-wasm"]
+at = ["https://codeload.github.com/alam00000/bentopdf-gs-wasm/tar.gz/9eb6ab47e19ee2ff01fd73c3ee5f8bbc9e50e36e", "https://codeload.github.com/ArtifexSoftware/ghostpdl/tar.gz/refs/tags/ghostpdl-10.06.0"]
+
+[[source]]
+name = "MuPDF, PyMuPDF, pymupdf4llm and pdf2docx"
+parts = ["MuPDF", "pymupdf", "pymupdf4llm", "pdf2docx", "@bentopdf/pymupdf-wasm"]
+at = ["https://codeload.github.com/alam00000/bentopdf-pymupdf-wasm/tar.gz/f82b32b8d183f07e277acf1a82704115c34841ba", "https://codeload.github.com/ArtifexSoftware/mupdf/tar.gz/refs/tags/1.28.2", "https://pypi.org/project/PyMuPDF/1.28.2/#files", "https://pypi.org/project/pymupdf4llm/0.0.27/#files", "https://pypi.org/project/pdf2docx/0.5.8/#files"]
+
+[[source]]
+name = "Pyodide 0.28.0a3"
+parts = ["Pyodide"]
+at = ["https://codeload.github.com/pyodide/pyodide/tar.gz/refs/tags/0.28.0a3"]
+
+[[source]]
+name = "CoherentPDF 2.5.5"
+parts = ["CoherentPDF"]
+at = ["https://codeload.github.com/coherentgraphics/coherentpdf.js/tar.gz/refs/tags/v2.5.5"]
+
+[[source]]
+name = "Hyper Compress 1.0.3"
+parts = ["hyper-compress-wasm", "PDFium in hyper-compress"]
+at = ["https://codeload.github.com/alam00000/bentopdf-hyper-compress/tar.gz/refs/tags/v1.0.3"]
+open = "The version of PDFium inside it is not stated."
+
+[[source]]
+name = "EditCore (PDFium), the part of BentoPDF that edits text"
+parts = ["bentopdf-pdfium", "PDFium in EditCore"]
+at = ["https://codeload.github.com/alam00000/bentopdf/tar.gz/refs/tags/v2.8.12"]
+open = "BentoPDF delivers it finished, as version 3f6b6114b166. Where its own source is published could not be found."
+
+[[source]]
+name = "libvips 8.18.1 with GLib 2.88.0 and libexif 0.6.25"
+parts = ["libvips", "GLib", "libexif"]
+at = ["https://codeload.github.com/kleisauke/wasm-vips/tar.gz/refs/tags/v0.0.17", "https://codeload.github.com/libvips/libvips/tar.gz/refs/tags/v8.18.1", "https://codeload.github.com/GNOME/glib/tar.gz/refs/tags/2.88.0", "https://codeload.github.com/libexif/libexif/tar.gz/refs/tags/v0.6.25"]
+
+[[source]]
+name = "libheif 1.23.7"
+parts = ["libheif", "libheif-js"]
+at = ["https://codeload.github.com/catdad-experiments/libheif-emscripten/tar.gz/refs/tags/v1.23.7", "https://codeload.github.com/strukturag/libheif/tar.gz/refs/tags/v1.23.7"]

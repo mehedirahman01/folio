@@ -18,7 +18,8 @@ async function providerFetch(url,{method='GET',headers={},body,raw=false}={}){
 }
 let restored=null;
 function restoreSession(){return restored??=(async()=>{
- const c=await cloudConfig(),s=c&&await getMeta('session');if(s?.url===c?.url&&s?.session?.refresh_token)cloudSession=s.session;
+ const c=await cloudConfig();if(!c){restored=null;return} // one failed load must not leave the person signed out until Folio is opened again
+ const s=await getMeta('session');if(s?.url===c.url&&s?.session?.refresh_token)cloudSession=s.session;
  const y=cloudSession&&await getMeta('sync-choice');if(y&&y.user===cloudSession.user.id){cloudConnection=y.connection;cloudEnabled=true}
 })().catch(()=>{})}
 const randomText=()=>base64url(crypto.getRandomValues(new Uint8Array(32)));
@@ -64,7 +65,7 @@ let authWait=null,authOptions=null; // What the project allows: {signup, google}
 
 async function cloudStatus(){await restoreSession();const c=await cloudConfig();
  if(c&&!authOptions&&navigator.onLine)await(authWait??=originalFetch(c.url+'/auth/v1/settings',{headers:{apikey:c.anon_key},credentials:'omit'}).then(r=>r.ok?r.json():null).then(s=>{if(s)authOptions={signup:!s.disable_signup,google:!!s.external?.google}}).catch(()=>{}).finally(()=>setTimeout(()=>authWait=null,30000)));
- return {configured:!!c,signup:authOptions?.signup!==false&&!!c?.email_signup,google:!!authOptions?.google,privacy:!!c?.privacy,user:cloudSession?{email:cloudSession.user.email,id:cloudSession.user.id}:null,sync:cloudEnabled,mode:(await placeRules()).mode,last:cloudLast,error:cloudError,busy:cloudBusy,progress:cloudProgress}}
+ return {configured:!!c,signup:authOptions?.signup!==false&&!!c?.email_signup,google:!!authOptions?.google,privacy:!!c?.privacy,legal:!!c?.legal,contact:c?.contact||'',user:cloudSession?{email:cloudSession.user.email,id:cloudSession.user.id}:null,sync:cloudEnabled,mode:(await placeRules()).mode,last:cloudLast,error:cloudError,busy:cloudBusy,progress:cloudProgress}}
 /* Everything Folio keeps in Drive is in one visible folder called "Folio". Folio can only see what it put there itself.
    Labels tell its files apart: folder, subfolder, synced (sync) and shared (links). */
 const driveApi='https://www.googleapis.com/drive/v3/files',driveUploadApi='https://www.googleapis.com/upload/drive/v3/files';

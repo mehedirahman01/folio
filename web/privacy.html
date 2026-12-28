@@ -3,7 +3,7 @@
 <h1>Privacy</h1>
 <p>Folio is run by {{operator}}. Questions and requests: {{contact}}.</p>
 <h2>Without an account</h2>
-<p>Your documents are processed and stored in your own browser. They are not uploaded. Work you have not finished is kept in the same place, so you can continue it: 24 hours after the last change, scans 7 days. Passwords you type into a tool are not kept. This includes photos: finding a face and changing the background happen on your device. The site is delivered by Cloudflare, which processes your IP address to do so. Folio uses no advertising, tracking or analytics.</p>
+<p>Your documents are processed and stored in your own browser. They are not uploaded. Your settings, such as the appearance, favorites and recently used tools, are kept there too. Folio uses no advertising and no tracking. Work you have not finished is kept in the same place, so you can continue it: 24 hours after the last change, scans 7 days. Passwords you type into a tool are not kept. This includes photos: finding a face and changing the background happen on your device. The site is delivered by Cloudflare, which processes your IP address to do so. Folio uses no advertising, tracking or analytics.</p>
 <h2>With an account</h2>
 <p>An account is optional. It is needed to send files to other Folio users and to connect cloud storage. We then store:</p>
 <ul>
@@ -11,16 +11,18 @@
 <li>your Folio username (if you change it, the old one stays reserved for you for 90 days), a short description of each device with the time it was last used, and the public keys of your devices, which people who share files with you receive;</li>
 <li>files you send to another user, encrypted, with their approximate size, sender, recipient, time and whether they were fetched. They are available for 24 hours and are then deleted automatically, usually within the next hour;</li>
 <li>files you share with an encrypted link, encrypted, with their approximate size and how often the link was opened. They are deleted when the time you chose is over, usually within the next hour, or when you revoke the link;</li>
-<li>technical logs of sign-ins and requests, including IP addresses, which our provider keeps for a limited time.</li>
+<li>technical logs of sign-ins and requests, including IP addresses, which our provider keeps for about one day;</li>
+<li>if you connect Google Drive, the access key that Google gives Folio for it, encrypted. It lets Folio reach only the files Folio created there. It is deleted when you disconnect Drive or delete your account.</li>
 </ul>
-<p>This is stored with Supabase in Frankfurt, Germany. Supabase and Cloudflare act on our behalf and may process data in other countries. </p>
+<p>This is stored with Supabase in Frankfurt, Germany. Supabase and Cloudflare act on our behalf and may process data in other countries, including the USA. The protection there rests on the EU standard contractual clauses (<a href="https://supabase.com/legal/customer-resources/data-processing-addendum">Supabase</a>) and on the EU-US Data Privacy Framework (<a href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a>).</p>
+<p>Cloudflare delivers this site. As with every website, it receives your IP address when you open Folio, also without an account.</p>
 <h2>What encryption does and does not protect</h2>
 <p>Files you send to a Folio user or share with an encrypted link are encrypted on your device. The keys are kept on your devices and are not sent to us, so our server cannot open these files and does not know their names. Someone who has a complete encrypted link can open its file, including a messenger or mail service that carries the link. If a file has a password too, they need that as well.</p>
 <p>This does not protect against everything. Someone who changes the code of this site, or who controls your device, could read files before they are encrypted. Until you have compared codes with a person, you rely on our server naming their right devices. Nobody independent has audited Folio. Files in Google Drive, whether synced or shared by link, are not end-to-end encrypted: Google can open them.</p>
 <p>If you lose a device or its browser data, its keys are gone. Files that were waiting for it cannot be opened there and have to be sent again. We cannot recover them.</p>
 <p>We use this data only to provide the features you ask for (Art. 6(1)(b) GDPR) and to keep the service secure (Art. 6(1)(f) GDPR).</p>
 <h2>Reports and suggestions</h2>
-<p>If you send a report, we store your text, the screenshots you add, and technical details that the form shows you: the Folio version, the screen you were on, your device and browser, and recent error messages. If you are signed in, it is linked to your account. Your documents and their names are not included. Only the person who runs Folio reads reports. On their Reports page they see whether a report came with an account, but not whose, and can add a note to it. Reports are deleted after 12 months at the latest, or together with your account.</p>
+<p>If you send a report, we store your text, the screenshots you add, and technical details that the form shows you: the Folio version, the screen you were on, your device and browser, and recent error messages. If you are signed in, it is linked to your account. Your documents and their names are not included, unless a screenshot you add shows them. {{operator}} reads the reports to repair and improve Folio. The Reports page shows whether a report came with an account, but not whose. Notes can be added to a report there. Reports are deleted after 12 months at the latest, or together with your account.</p>
 <h2>Services you choose to use</h2>
 <ul>
 <li>Continue with Google: Google learns that you signed in to Folio.</li>
@@ -28,5 +30,5 @@
 <li>Google Drive link: the chosen file goes to your Google Drive, and anyone with the link can open it until you stop sharing.</li>
 </ul>
 <h2>Your choices</h2>
-<p>You can delete your account at any time in Folio under Account &amp; sync. This removes your account, username, device list and transfers. You also have the right to see, correct and receive your data, to restrict or object to its use, and to complain to a data protection authority.</p>
+<p>You can delete your account at any time in Folio under Account &amp; sync. This removes your account, username, device list and transfers. You also have the right to see, correct and receive your data, to restrict or object to its use, and to complain to a data protection authority, for example the one where you live.</p>
 </body></html>
