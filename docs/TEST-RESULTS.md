@@ -8,6 +8,7 @@ Newest version first.
 |---|---|---|
 | `picture_text_test.py edit`, Chromium | A made-up bill as a picture: white page on a computer, tinted page on a phone of 360 px, a page turned by 90 degrees, a photo with shadow, grain and blur. Three lines changed in each; the result is read again: new words there, old words gone, the rest of the page the same | Pass |
 | `picture_text_test.py stay` | Leaving with changes asks; a line put back; Bangla letters; a PDF with real text opens as before | Pass |
+| Opening Change text 48 times in a row in Chromium, after the first release try of 1.18 stopped at `picture_text_test.py stay` on GitHub | The browser reported a page fade that was cut off 8 times in 20 openings before the repair, never in 48 after it | Pass |
 | Page edges, 100 made-up photos that were not used while building (75 with a hard shadow, about 30 with an open book, five kinds of desk) | All four corners within 2 % of the photo: 90 of 100, before 57. All 25 without a shadow. The misses are mostly open books with a shadow | Measured |
 | One real photo of a workbook page with a hard shadow (rebuilt from a screenshot, not in the repository) | Edges right, before they followed the shadow; its lines that ran downhill become straight | Pass |
 | `launch_test.py scan` | Hard shadow on a dark and a light desk, an open book, bent lines, straight lines left alone (added in 1.18) | Pass |

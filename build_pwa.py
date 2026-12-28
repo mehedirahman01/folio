@@ -80,6 +80,8 @@ def patch_asset(pattern,*pairs):
  f.write_text(text,encoding='utf-8')
 if patched!=3:raise SystemExit('Editor font patch did not apply; check the engine version')
 latin='['+','.join('{url:location.origin+`/fonts/latin/NotoSans-%s.ttf`,weight:%d,italic:%s}'%x for x in [('Regular',400,'!1'),('Italic',400,'!0'),('Bold',700,'!1'),('BoldItalic',700,'!0')])+']'
+# BentoPDF fades from page to page. In Folio's frame a newer page often cuts that off, which browsers report as an error; Folio moves its own screens.
+patch_asset('lucide-*.css',('@view-transition{navigation:auto}',''))
 patch_asset('edit-pdf-[!t]*.js',
  ('latin:`fonts-latin@1.0.0/fonts/NotoSans-Regular.ttf`','latin:'+latin),
  ('arabic:`fonts-arabic@1.0.0/fonts/','arabic:location.origin+`/fonts/arabic/'),

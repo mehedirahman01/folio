@@ -10,6 +10,7 @@ Change text now works in scans and other PDFs whose pages are only pictures.
 - Scanner: the edge of a hard shadow is no longer taken for the edge of the page, and one page of an open book is found up to the fold.
 - Scanner: lines that bend or run downhill because the page isn't flat become straight. "Straighten the lines" switches this off for a page.
 - Pages, panels and steps move smoothly: going on slides the next page in, going back slides it away, panels slide down when they close. "Reduce motion" on the device switches this off.
+- Opening one tool after the other no longer sets off a page fade that gets cut off halfway.
 - iPhone: when swiping back, the page follows the finger and the one before lies under it.
 - Reports and ideas that people send can be read and sorted inside Folio by the person who runs it, on a page only that account gets. The privacy page says so.
 - The Workflow builder keeps the text as well in Greyscale, Invert Colors, Adjust Colors and Scanner Effect.
