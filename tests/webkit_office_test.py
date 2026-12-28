@@ -29,7 +29,7 @@ def run(ext):
     try:
         d.get(os.environ['FOLIO_URL'] + '/workspace/'); time.sleep(3); d.refresh(); time.sleep(2)
         r = later("await storeFile(a[0],new Blob([Uint8Array.from(atob(a[1]),x=>x.charCodeAt(0))]),true);await refresh();openOfficeEditor(state.files[0]);return 'ok'", 'a.' + ext, base64.b64encode(sample(ext)).decode()); assert r == 'ok', r
-        until("!!document.querySelector('.office-bar-row button')&&!document.querySelector('.office-bar-row').hidden", 'the phone screen did not appear'); time.sleep(2); d.save_screenshot(f'{SHOTS}/webkit-{ext}.png')
+        until("!!document.querySelector('.office-bar-row button')&&!document.querySelector('.office-bar-row').hidden", 'the phone screen did not appear', 150); time.sleep(2); d.save_screenshot(f'{SHOTS}/webkit-{ext}.png')
         high, wide, end, frame, part, small = js("const b=document.querySelector('.office-bar').getBoundingClientRect(),f=document.querySelector('.office-editor iframe').getBoundingClientRect();return [innerHeight,innerWidth,b.bottom,f.width,f.height,[...document.querySelectorAll('.office-bar-row button')].map(b=>b.getBoundingClientRect()).filter(r=>r.left<0||r.right>innerWidth||r.height<43.9).map(r=>[r.left,r.right,r.height])]")
         assert abs(end - high) < 2 and abs(frame - wide) < 2 and part > high * .6 and not small, (high, wide, end, frame, part, small)
         if ext == 'docx':

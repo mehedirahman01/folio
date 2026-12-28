@@ -5,6 +5,7 @@
 Unfinished work can be removed from the home page.
 
 - Each row under "Unfinished" has a small x. Undo brings the work back. Before, a row could only be opened, and it stayed for a day.
+- Word, Excel and PowerPoint on a slow phone: the simple phone screen always appears. If a file took longer than 15 seconds to load, the small buttons of the computer version stayed.
 - The page list of a scan has a Back button on phones and computers. Before, a phone showed no way out of an unfinished scan.
 
 ## 1.17.1

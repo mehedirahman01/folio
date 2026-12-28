@@ -62,8 +62,8 @@ async function openOfficeEditor(file,isNew=''){
   else if(type==='document:save-requested')keep();
   else if(type==='document:error'){const error=Error(payload.message||'The editor could not open this file.');if(!opened){wait.replaceChildren(el('p','',error.message),button('Close',()=>shut(true),'primary'))}answer(id,false,error)}
  };
- /* The file counts as opened a moment before the editor takes commands. */
- function addBar(tries=60){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,!!isNew);if(bar)d.append(bar);else if(tries)setTimeout(()=>addBar(tries-1),250)}
+ /* The file counts as opened before the editor takes commands, on a slow phone by more than 15 seconds. Giving up would leave the computer's screen there. */
+ function addBar(){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,!!isNew);if(bar)d.append(bar);else setTimeout(addBar,250)}
  let loading=false;async function load(){if(loading)return;loading=true;try{const buffer=await (blank?await fetch(blank):await fileBlob(file)).arrayBuffer();if(/^(doc|xls|ppt)x$/.test(ext)&&!['504b','d0cf'].includes([...new Uint8Array(buffer,0,Math.min(2,buffer.byteLength))].map(x=>x.toString(16).padStart(2,'0')).join('')))throw Error('This file is damaged and cannot be opened.');await send('document:open-buffer',{fileName:file.name,buffer,readonly:false},[buffer])}catch(e){if(!opened&&!closed)wait.replaceChildren(el('p','',e.message),button('Close',()=>shut(true),'primary'))}}
  async function shut(force=false){
   /* The editor reports changes with a short delay, so ask before leaving: the last key may be younger than that. */

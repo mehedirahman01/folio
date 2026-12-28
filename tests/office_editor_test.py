@@ -284,7 +284,11 @@ def phone(pw):
     if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/office-phone.png')
     a.page.wait_for_timeout(1200); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap(); a.page.wait_for_timeout(400); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved automatically', timeout=25000); assert 'HALLO' in text(a.get('a.docx'), 'word/document.xml')
     a.page.keyboard.type(' WELT'); a.back(); assert 'HALLO WELT' in text(a.get('a.docx'), 'word/document.xml'); assert a.page.evaluate(view) == before; a.done()
+def slow(pw):
+    """A slow phone: the editor takes commands only long after the file has opened. The phone screen still appears."""
+    a = App(pw, phone=True); a.put('a.docx', sample('docx')); a.page.evaluate("()=>{const real=editorInside,wait=setTimeout;window.asked=0;editorInside=(...x)=>++asked<=100?null:real(...x);window.setTimeout=(f,ms,...x)=>wait(f,ms===250?20:ms,...x)}")
+    a.page.evaluate("()=>{openOfficeEditor(state.files[0])}"); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).wait_for(timeout=60000); assert a.page.evaluate('asked') > 100; a.done()
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'onefile', 'broken', 'western', 'phone', 'reading', 'toolbar', 'insert', 'sheetbar', 'sheets', 'slidebar', 'deck', 'focus', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)
+        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'onefile', 'broken', 'western', 'phone', 'slow', 'reading', 'toolbar', 'insert', 'sheetbar', 'sheets', 'slidebar', 'deck', 'focus', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)

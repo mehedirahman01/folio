@@ -8,6 +8,8 @@ Newest version first.
 |---|---|---|
 | `launch_test.py unfinished`, Chromium as a phone, 360 px | Removing a tool's work and a scan on Home, Undo, a row whose file is gone, nothing left behind after a restart | Pass |
 | `launch_test.py phone`, Chromium as a phone, 360 px | Back from the page list of a scan to Home, right after taking the photo; the scan is kept and listed | Pass |
+| `webkit_office_test.py`, WebKitGTK, six at once on a busy machine | Word and PowerPoint kept the computer's screen in 5 of 6 runs before the repair, also after 150 seconds (this stopped the public tests of 1.17.2 once), in none of 6 after it. The test now waits up to 150 seconds for the screen instead of 60, because a busy machine needs up to 55 | Pass |
+| `office_editor_test.py slow`, Chromium as a phone | The editor takes commands only after 100 tries; before the repair Folio gave up after 60 | Pass |
 
 Not tried: Safari and a real iPhone.
 
