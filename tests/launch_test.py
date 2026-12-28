@@ -647,16 +647,22 @@ def hold(browser):
     """Pressing a file and holding it opens its menu, on Home and in Files. A tap still opens the file, scrolling opens nothing, and a mouse uses its right button."""
     ctx = browser.new_context(viewport={'width': 360, 'height': 780}, has_touch=True, is_mobile=True); p = open_app(ctx); cdp = ctx.new_cdp_session(p); menu = p.get_by_role('dialog', name='Actions'); sheets = lambda: p.locator('dialog[open]').count()
     p.evaluate("async()=>{for(const n of ['a.pdf','b.pdf','c.pdf'])await storeFile(n,await blank(1,n),true);await refresh()}")
-    def press(target, ms, by=0):
+    def press(target, ms, by=0, until=None):
         target.scroll_into_view_if_needed(); p.wait_for_timeout(400); b = target.bounding_box(); x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
         for n in range(1, 6 if by else 1): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x, 'y': y - by * n / 5}]}); p.wait_for_timeout(20)
-        p.wait_for_timeout(ms); cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); p.wait_for_timeout(900)
+        until.wait_for() if until else p.wait_for_timeout(ms)  # a person holds until the menu is there, however slow the computer is
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); p.wait_for_timeout(900)
     def check(card, where):
-        name = card.get_attribute('aria-label').removeprefix('Open '); depth = p.evaluate('depthNow()'); press(card, 900); assert menu.is_visible() and sheets() == 1 and menu.locator('.sheet-file').get_by_text(name[:1]).first.is_visible() and not p.evaluate('String(getSelection())'), where
+        name = card.get_attribute('aria-label').removeprefix('Open '); depth = p.evaluate('depthNow()'); press(card, 0, until=menu); assert menu.is_visible() and sheets() == 1 and menu.locator('.sheet-file').get_by_text(name[:1]).first.is_visible() and not p.evaluate('String(getSelection())'), where
         p.screenshot(path=SHOTS + '/hold-' + where + '.png'); p.go_back(); menu.wait_for(state='hidden'); p.wait_for_timeout(500); assert p.evaluate('[depthNow(),history.state.layer]') == [depth, depth], where
         press(card, 60); p.locator('#document-preview[open]').wait_for(); assert sheets() == 1; p.go_back(); p.locator('#document-preview').wait_for(state='hidden'); p.wait_for_timeout(500)
     check(p.locator('.deck-card').first, 'home'); ok('Home: holding opens the menu and only that, back closes it, a tap opens the file')
+    # The picture of the file is drawn anew while the finger is down, and the menu's entries are under the finger when it is lifted.
+    card = p.locator('.deck-card').first; p.evaluate("()=>{const old=document.querySelector('.deck-card').firstElementChild;setTimeout(()=>old.replaceWith(old.cloneNode(true)),300);window.tapped=0;document.addEventListener('click',()=>tapped++)}"); b = card.bounding_box()
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': b['x'] + b['width'] / 2, 'y': b['y'] + b['height'] / 2}]}); menu.wait_for(); p.wait_for_timeout(600)
+    p.evaluate("y=>{const d=document.querySelector('dialog[open]');d.style.cssText='margin:0;top:0;height:100dvh;max-height:none'}"); p.wait_for_timeout(200); cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); p.wait_for_timeout(900)
+    assert menu.is_visible() and p.evaluate('tapped') == 0, 'lifting the finger pressed an entry of the menu'; p.wait_for_timeout(500); menu.get_by_role('button', name='Close').tap(); menu.wait_for(state='hidden'); p.wait_for_timeout(500); ok('lifting the finger presses nothing, also when the file is drawn anew, and the next tap works')
     for view, card in (('grid', '.shelf-open'), ('list', '.file-line-open')):
         p.evaluate("v=>{docView=v;show('library')}", view); p.wait_for_timeout(500); check(p.locator(card).first, view); press(p.locator(card).first, 700, 60); assert sheets() == 0, view
     ok('Files, as pages and as a list: the same, and scrolling opens nothing'); assert not p.errors, p.errors; ctx.close()

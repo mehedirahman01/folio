@@ -2,6 +2,16 @@
 
 Newest version first.
 
+## Added in v1.19.1, a security repair
+
+| Test | What was tried | Result |
+|---|---|---|
+| `repaired_test.py base64`, Chromium | The certificate library refuses text with a misplaced "=" (CVE-2026-161164) | Pass |
+| `repaired_test.py signing`, `chain`, `certificates` with node-forge 1.5.0 | Signing with a P12 and a PEM file, checking signatures, a forged chain | Pass |
+| `launch_test.py hold` | The finger is lifted over an entry of the menu while the file's picture is drawn anew: nothing is pressed | Pass |
+
+Not tried: a certificate from a real authority; the holding on an iPhone.
+
 ## Added in v1.19, licenses, rules and origin
 
 | Test | What was tried | Result |

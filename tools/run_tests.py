@@ -70,5 +70,6 @@ def main():
     failed = [t for t, good, _ in results if not good]; title = f'{len(results) - len(failed)} of {len(results)} tests passed ({kind}{"" if part == "1/1" else " " + part})'
     if os.getenv('GITHUB_STEP_SUMMARY'):
         Path(os.environ['GITHUB_STEP_SUMMARY']).open('a').write(f'### {title}\n\n| Test | Result | Seconds |\n|---|---|---|\n' + ''.join(f"| {t} | {'passed' if g else '**failed**'} | {s:.0f} |\n" for t, g, s in sorted(results, key=lambda r: r[1])))
+    commit = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip(); (ROOT / 'test-results/result.txt').write_text(f'{title}\n{commit}\n')
     print(title); sys.exit(bool(failed))
 if __name__ == '__main__': main()

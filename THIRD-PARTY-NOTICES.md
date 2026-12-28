@@ -13,7 +13,7 @@ their own licenses. License texts that come with a component stay with it in the
 | [scanic and scanic-ml](https://github.com/marquaye/scanic), page finder, using the [DocCornerNet](https://github.com/mapo80/DocCornerNet-CoordClass) architecture | `web/page-finder` | MIT, `LICENSE` and `NOTICE.txt` there |
 | [DOMPurify](https://github.com/cure53/DOMPurify) 3.5.2, in place of the version in BentoPDF | `vendor/repaired/dompurify-3.5.2` | Apache-2.0 or MPL-2.0, `LICENSE` there |
 | [Papa Parse](https://github.com/mholt/PapaParse) 5.7.1, in place of the version in BentoPDF | `vendor/repaired/papaparse-5.7.1` | MIT, `LICENSE` there |
-| [Forge](https://github.com/digitalbazaar/forge) (node-forge) 1.4.5, in place of the version in BentoPDF | `vendor/repaired/node-forge-1.4.5` | BSD-3-Clause or GPL-2.0, `LICENSE` there |
+| [Forge](https://github.com/digitalbazaar/forge) (node-forge) 1.5.0, in place of the version in BentoPDF | `vendor/repaired/node-forge-1.5.0` | BSD-3-Clause or GPL-2.0, `LICENSE` there |
 | [es-toolkit](https://github.com/toss/es-toolkit) 1.53.2, four functions, in place of the version in BentoPDF | `vendor/repaired/es-toolkit-1.53.2` | MIT, `LICENSE` there |
 | [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) 5.12.1 with the small packages it uses, in place of the version in BentoPDF | `vendor/repaired/fast-xml-parser-5.12.1` | MIT, `LICENSE` there |
 | [i18next](https://www.i18next.com) 26.7.2, in place of the version in BentoPDF | `vendor/repaired/i18next-26.7.2` | MIT, `LICENSE` there |

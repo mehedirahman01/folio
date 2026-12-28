@@ -73,6 +73,9 @@ def types(accept=False):
     new = found - collections.Counter(KNOWN.read_text().splitlines())
     if new: raise Failed('New remarks. If they are wrong, run tools/check.py --accept-types and say why in the commit.\n' + '\n'.join(f'line {where[r]}: {r}' for r in new))
     return f'{found.total()} known remarks, nothing new'
+def docs():
+    # The notes and their check stay in the private repository.
+    return call(sys.executable, 'docs/internal/tools/status.py', 'check') if (ROOT / 'docs/internal/tools/status.py').is_file() else 'no notes here'
 def drive(): call('node', 'tests/drive_test.mjs'); call('node', 'tests/link_test.mjs'); return 'passed'
 def database(): call('bash', 'tests/db/run.sh'); return 'passed'
 def holes():
@@ -101,7 +104,7 @@ def holes():
     if serious: raise Failed('Serious:\n  ' + '\n  '.join(sorted(serious)) + lists)
     return f'no open serious hole, {len(small)} smaller, {len(accepted)} accepted' + lists
 
-CHECKS = {'files': files, 'secrets': secrets, 'code': code, 'types': types, 'drive': drive, 'database': database, 'holes': holes}
+CHECKS = {'files': files, 'docs': docs, 'secrets': secrets, 'code': code, 'types': types, 'drive': drive, 'database': database, 'holes': holes}
 def run(name):
     start = time.time()
     try: good, text = True, CHECKS[name]()

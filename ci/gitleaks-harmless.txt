@@ -4,5 +4,6 @@
 0166566bcf05aeca137eb7e4f6fbd410e292b7c3:ci/gitleaks-harmless.txt:generic-api-key:2
 # Two names of encryption methods in the untouched Forge library from npm (its checksum was compared).
 9e2bbaa3ba91c3a1c3fe8ec88ee4f5e543d2a1ae:vendor/repaired/node-forge-1.4.5/forge.min.js:generic-api-key:1
+1e2b03594b35af2afcb613b88a02f9e39230dcb8:vendor/repaired/node-forge-1.5.0/forge.min.js:generic-api-key:1
 # A database rule that copies the column seal_key, the public half of a device's key. No key is in the file.
 fb4cb5fb0f34c9b50ee0da018e8fa370588246c3:supabase/migrations/202612280001_sealed.sql:generic-api-key:54

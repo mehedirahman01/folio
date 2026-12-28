@@ -25,10 +25,15 @@ function fitting(f){
 const shareFile=async f=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}};
 function toggleFavourite(f){favs.has(f.path)?favs.delete(f.path):favs.add(f.path);localStorage.setItem('folio-favorites',JSON.stringify([...favs]));render()}
 /* Pressing a file and holding it opens its menu, like the button with the dots; with a mouse the right button does. iPhones report no such
-   press, so Folio times it. Lifting the finger must not tap what has appeared under it. */
+   press, so Folio times it. Lifting the finger must not tap what has appeared under it. The file itself may miss the lifting: when its picture
+   is drawn anew meanwhile, the browser tells nobody but the picture that is gone. So the whole window swallows that one tap. */
+function swallowTap(){
+ const no=e=>{if(e.detail){e.preventDefault();e.stopImmediatePropagation()}},end=()=>{removeEventListener('pointerup',up,true);removeEventListener('pointercancel',up,true);setTimeout(()=>removeEventListener('click',no,true),400)},up=()=>end();
+ addEventListener('click',no,true);addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true)
+}
 function holdMenu(node,f){
  let timer=0,from=null,held=false;const stop=()=>{clearTimeout(timer);timer=0},open=()=>{stop();fileSheet(f)};node.classList.add('can-hold');
- node.addEventListener('pointerdown',e=>{held=false;stop();if(e.pointerType==='mouse'||!e.isPrimary)return;from=[e.clientX,e.clientY];timer=setTimeout(()=>{if(!node.isConnected||document.querySelector('dialog[open]'))return;held=true;navigator.vibrate?.(10);open()},450)});
+ node.addEventListener('pointerdown',e=>{held=false;stop();if(e.pointerType==='mouse'||!e.isPrimary)return;from=[e.clientX,e.clientY];timer=setTimeout(()=>{if(!node.isConnected||document.querySelector('dialog[open]'))return;held=true;swallowTap();navigator.vibrate?.(10);open()},450)});
  node.addEventListener('pointermove',e=>{if(timer&&Math.hypot(e.clientX-from[0],e.clientY-from[1])>10)stop()});for(const t of ['pointerup','pointercancel'])node.addEventListener(t,stop);
  node.addEventListener('touchend',e=>{if(held){e.preventDefault();setTimeout(()=>held=false,400)}});node.addEventListener('click',e=>{if(held&&e.detail){held=false;e.preventDefault();e.stopImmediatePropagation()}},true);
  node.addEventListener('contextmenu',e=>{e.preventDefault();if(!held&&!timer&&!document.querySelector('dialog[open]'))open()})

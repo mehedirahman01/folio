@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.1
+
+A security repair for certificates and PDF signatures.
+
+- The library that reads certificates (node-forge, now 1.5.0) accepted certificates whose text had been changed in a certain way. It refuses them now.
+- After holding a file to open its menu, lifting the finger could press an entry of that menu.
+
 ## 1.19
 
 Folio shows its licenses, rules and origin more clearly, and shared files can be reported.

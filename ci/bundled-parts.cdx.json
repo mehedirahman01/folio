@@ -6636,12 +6636,12 @@
   {
    "type": "library",
    "name": "node-forge",
-   "version": "1.4.5",
+   "version": "1.5.0",
    "description": "through vendor/repaired",
    "hashes": [
     {
      "alg": "SHA-512",
-     "content": "cf905f3badc5d795435c7d896a2745082942c882cf3482a8cb521ec014cb5de70099018db1219b7a9411fa33a96a6dd05efb3de2f8f554fea3ea2e10b4ea2398"
+     "content": "b60bb83f5b197fb54ba056fa3180293131b5476c0422d04dec616d635f347e0c0eede3c61fbc88cd12bded8b118912496594f01053879f3fa7682bf3f0326031"
     }
    ],
    "licenses": [
@@ -6651,11 +6651,11 @@
      }
     }
    ],
-   "purl": "pkg:npm/node-forge@1.4.5",
+   "purl": "pkg:npm/node-forge@1.5.0",
    "externalReferences": [
     {
      "type": "distribution",
-     "url": "https://registry.npmjs.org/node-forge/-/node-forge-1.4.5.tgz"
+     "url": "https://registry.npmjs.org/node-forge/-/node-forge-1.5.0.tgz"
     }
    ]
   },

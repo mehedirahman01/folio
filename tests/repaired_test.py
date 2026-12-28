@@ -86,6 +86,12 @@ def chain(browser):
     trusted = lambda t: 'Trusted' in t and 'Not in trust' not in t and 'Untrusted' not in t
     assert trusted(real), 'a real chain is no longer trusted'; assert not trusted(forged), 'CVE-2026-119190: a certificate without the right to issue others was accepted'
 
+def base64(browser):
+    """CVE-2026-161164: a "=" in the middle of a certificate's text changed its content without breaking its signature. The library must refuse it."""
+    import glob; name = os.path.basename(glob.glob(os.path.join(os.path.dirname(__file__), '../dist-web/assets/lib-*.js'))[0]); p = tool(browser, 'validate-signature-pdf')
+    said = p.evaluate("""async name=>{const forge=(await import('/assets/'+name)).t(),read=s=>{try{return forge.util.decode64(s)}catch(e){return 'refused'}};return ['QUJD','QUI=','QU=JDREVG','QUJD=REVG'].map(read)}""", name)
+    assert said == ['ABC', 'AB', 'refused', 'refused'], said; p.context.close()
+
 def xml(browser):
     """Another XML reader and the library behind the engine's own texts: the page looks and works as before."""
     p = tool(browser, 'xml-to-pdf'); assert p.evaluate("performance.getEntriesByType('resource').filter(e=>/\\/assets\\/(fast-xml-parser|i18next)-[\\d.]+\\.js$/.test(e.name)).length") == 2
