@@ -2,6 +2,15 @@
 
 Newest version first.
 
+## Added in v1.17.1, opening a file
+
+| Test | What was tried | Result |
+|---|---|---|
+| `launch_test.py opening`, Chromium as a phone | Every frame while a file opens, twice: the page never becomes transparent again after the movement. The repair was also looked at frame by frame | Pass |
+| `office_editor_test.py deck`, eight times, four at once | Duplicating a shape failed in 4 of 8 runs before (and stopped the public tests), in none after the repair | Pass |
+
+Not tried: Safari and a real iPhone.
+
 ## Added in v1.17, one file, drafts and the iPhone's keyboard bar
 
 | Test | What was tried | Result |

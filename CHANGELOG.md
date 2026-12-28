@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.1
+
+- Opening a file is one smooth movement. Before, the page behind shone through for a moment, and the page faded in a second time.
+- PowerPoint on phones: "Duplicate" for a picture or shape always works. It went through the clipboard, which sometimes answered too late.
+- On phones there is no longer a coloured ring around the Back button when a file opens.
+- The quick look at Word and PowerPoint files says in plain words what it shows.
+
 ## 1.17
 
 - An Office file stays one file. Saving no longer makes copies ending in "-edited". The original and the version before your last changes stay on the device for 30 days: More, "Earlier versions". Only old formats such as .doc or .xls still get one new file beside them, because the editor cannot write them.

@@ -182,7 +182,7 @@ function travel(change,before,after){
 }
 function openFile(f,box){
  openedFrom=box;const from=sheetIn(box);if(!mayMove()||!inView(from)){openPreview(f);return}
- travel(async()=>{openPreview(f);await Promise.race([coverFor(f).then(()=>new Promise(r=>setTimeout(r,30))),new Promise(r=>setTimeout(r,160))])},from,()=>document.querySelector('#preview-stage .stage-paper,#preview-stage canvas'))
+ travel(async()=>{previewDialog().dataset.moved='';openPreview(f);await Promise.race([coverFor(f).then(()=>new Promise(r=>setTimeout(r,30))),new Promise(r=>setTimeout(r,160))])},from,()=>document.querySelector('#preview-stage .stage-paper,#preview-stage canvas'))
 }
 function leaveFile(){
  const back=sheetIn(openedFrom),from=document.querySelector('#preview-stage :is(.stage-paper,canvas,.image-preview)');openedFrom=null;

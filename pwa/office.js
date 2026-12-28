@@ -23,7 +23,7 @@ async function browserOfficeModel(item){
  if(ext==='docx'){const p='word/document.xml',d=await load(p),ps=nodes(d,WNS,'p');sections.push({title:'Document text',lines:ps.slice(0,1000).map(n=>nodes(n,WNS,'t').map(t=>t.textContent).join(''))});nodes(d,WNS,'t').forEach((n,i)=>add(p,n,'Text run '+(i+1)))}
  else if(ext==='pptx'){
   const names=Object.keys(zip.files).filter(p=>/^ppt\/slides\/slide\d+\.xml$/.test(p)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,50);
-  for(const p of names){const d=await load(p),label=p.split('/').pop().replace('.xml',''),ts=nodes(d,ANS,'t');sections.push({title:label,lines:ts.slice(0,200).map(n=>n.textContent)});ts.forEach((n,i)=>add(p,n,label+' · text '+(i+1)))}
+  for(const p of names){const d=await load(p),label=p.split('/').pop().replace(/^slide(\d+)\.xml$/,'Slide $1').replace('.xml',''),ts=nodes(d,ANS,'t');sections.push({title:label,lines:ts.slice(0,200).map(n=>n.textContent)});ts.forEach((n,i)=>add(p,n,label+' · text '+(i+1)))}
  }else if(ext==='xlsx'){
   const shared=zip.file('xl/sharedStrings.xml')?nodes(await xmlPart(zip,'xl/sharedStrings.xml'),SNS,'si').map(n=>nodes(n,SNS,'t').map(t=>t.textContent).join('')):[];
   const names=Object.keys(zip.files).filter(p=>/^xl\/worksheets\/sheet\d+\.xml$/.test(p)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).slice(0,50);
@@ -40,7 +40,7 @@ async function browserOfficePreview(item){
  const ext=filename(item.path).split('.').pop().toLowerCase();
  if(['txt','csv'].includes(ext)){if(item.blob.size>5*1024*1024)throw Error('Text preview exceeds limit');return {note:'Text preview · original bytes unchanged',sections:[{title:'Text',lines:(await item.blob.text()).split(/\r?\n/).slice(0,1000)}]}}
  if(SHEET_TYPES.has(ext)){const book=await openWorkbook(item.blob),sections=[];for(const s of book.sheets.slice(0,50)){const data=await readSheet(book,s,200);sections.push({title:s.name,rows:data.rows.map(r=>[...r.cells.values()].map(c=>c.text))})}return {note:'Table preview.',sections}}
- const m=await browserOfficeModel(item);return {note:'Basic content preview; formatting and final pagination not shown.',sections:m.sections}
+ const m=await browserOfficeModel(item);return {note:'Quick look at the text. Tap Edit to see the whole document.',sections:m.sections}
 }
 async function browserOfficeFields(item){const m=await browserOfficeModel(item);return {digest:await sha(item.blob),limited:m.limited,fields:m.fields.map(({id,label,value,kind})=>({id,label,value,kind:kind==='shared'?'text':kind}))}}
 async function browserOfficeSave(item,data){

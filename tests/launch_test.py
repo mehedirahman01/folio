@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 BASE = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788')
 SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
-PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'results', 'unfinished', 'convert', 'choose', 'modes']
+PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'opening', 'results', 'unfinished', 'convert', 'choose', 'modes']
 def ok(what): print('ok ', what, flush=True)
 def b64(image, fmt='PNG', **kw):
     out = io.BytesIO(); image.save(out, fmt, **kw); return base64.b64encode(out.getvalue()).decode()
@@ -548,6 +548,14 @@ def report(browser):
     p.evaluate("openTool('merge-pdf','Merge PDF')"); p.locator('#report').click(); d.wait_for(); d.get_by_role('button', name='Idea').click(); d.get_by_label('Your message').fill('Sort by date'); p.reload(); p.evaluate("show('account')"); p.get_by_role('button', name=re.compile('Report a problem or suggest')).click(); assert d.get_by_label('Your message').input_value() == 'Sort by date' and d.get_by_role('button', name='Idea').get_attribute('aria-pressed') == 'true'; ok('an unfinished report is still there after closing the app')
     c.set_offline(True); d.get_by_role('button', name='Send', exact=True).click(); p.get_by_text('sent when you are back online').wait_for(); assert len(S['reports']) == 1; c.set_offline(False); p.wait_for_timeout(1500); assert len(S['reports']) == 2 and S['reports'][1]['kind'] == 'idea' and p.evaluate("getMeta('reports')") == []; ok('without internet the report waits and is sent later')
     assert not p.errors, p.errors; c.close()
+def opening(browser):
+    """Opening a file is one movement: the page behind never shows through again, and a second opening is the same."""
+    ctx = browser.new_context(viewport={'width': 390, 'height': 800}, is_mobile=True, has_touch=True); page = open_app(ctx); page.evaluate("async()=>{await storeFile('Notiz.txt',new Blob(['Hallo']));await refresh()}"); page.wait_for_timeout(600)
+    for _ in range(2):
+        seen = page.evaluate("""async()=>{const d=previewDialog(),out=[],box=[...document.querySelectorAll('.paper')].find(inView).parentElement,end=performance.now()+1300;openFile(state.files[0],box);
+          while(performance.now()<end){await new Promise(r=>requestAnimationFrame(r));if(d.open)out.push(+getComputedStyle(d).opacity)}return [out.length,Math.min(...out),d.innerText.includes('Hallo'),document.activeElement===document.querySelector('#preview-close')]}""")
+        assert seen[0] > 20 and seen[1] == 1 and seen[2:] == [True, False], seen; page.locator('#preview-close').click(); page.wait_for_timeout(800); assert not page.evaluate('previewDialog().open')
+    ok('a file opens in one movement, without the page behind it showing through'); ctx.close()
 def everyday(browser):
     """Finding a tool in plain words, sharing, deleting from the list, page sizes when merging, and the app downloads."""
     ctx = browser.new_context(viewport={'width': 390, 'height': 800}); page = open_app(ctx)

@@ -86,7 +86,7 @@ function showOfficePreview(data){
  const stage=$('#preview-stage'),body=el('div','office-preview');body.append(el('p','preview-note',data.note));
  for(const section of data.sections){const card=el('section','office-sheet');card.append(el('h3','',section.title));
   if(section.rows){const scroller=el('div','table-scroll'),table=el('table');section.rows.forEach((r,i)=>{const tr=el('tr');tr.append(el('th','',String(i+1)));r.forEach(v=>tr.append(el('td','',v)));table.append(tr)});scroller.append(table);card.append(scroller)}
-  else{for(const text of section.lines||[])if(text)card.append(el('p','',text));if(!section.lines?.some(Boolean))card.append(el('p','muted','No text available.'))}body.append(card)
+  else{for(const text of section.lines||[])if(text)card.append(el('p','',text));if(!section.lines?.some(Boolean))card.append(el('p','muted','No text here.'))}body.append(card)
  }stage.replaceChildren(body);
 }
 async function openPreview(f){
@@ -102,14 +102,14 @@ $('#preview-thumbs').replaceChildren();$('#preview-controls').hidden=true;const 
  if(OFFICE_TYPES.has(ext)){actions.append(button('Edit',()=>{closePreview();openOfficeEditor(f)},'primary'));const optional=el('div','optional-office-actions');actions.append(optional);attachOfficeActions(f,gen,optional)}
  actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),...(f.versions?[button('Earlier versions',()=>{closePreview();versionSheet(f)})]:[]),button('Move to trash',()=>{if(confirm('Move “'+f.name+'” to Folio trash? It can be restored.'))manageFile(f,'trash')},'secondary danger'));
  }
- d.showModal();
+ d.showModal();if(matchMedia('(hover:none)').matches)$('#preview-close').blur(); // An iPhone draws the keyboard's ring around it.
  try{
  if(ext==='pdf'){
    const task=await loadPdf(f);if(gen!==previewGeneration){await task.destroy();return}pdfTask=task;task.onPassword=(update,reason)=>{const p=prompt(reason===2?'That password did not work. Try again:':'This PDF is protected. Enter its password:');if(p===null)update(Error('This PDF is protected. Open it again to enter the password.'));else update(p)};pdfDoc=await task.promise;if(gen!==previewGeneration)return;
    pageNumber=f.blob?1:Math.max(1,Math.min(pdfDoc.numPages,Number(localStorage.getItem('folio-page:'+f.path))||1));zoomScale=1;$('#preview-controls').hidden=false;await paintPage();if(gen===previewGeneration)renderThumbs(pdfDoc,gen);return
  }
  if(SHEET_TYPES.has(ext)){const book=await openWorkbook(await fileBlob(f));if(gen!==previewGeneration)return;await showWorkbook($('#preview-stage'),book);return}
- if(OFFICE_PREVIEW_TYPES.has(ext)){const data=await browserOfficePreview({path:f.path,blob:await fileBlob(f)});if(gen!==previewGeneration)return;showOfficePreview(data);return}
+ if(OFFICE_PREVIEW_TYPES.has(ext)){const data=await browserOfficePreview({path:f.path,blob:await fileBlob(f)});await moving?.finished.catch(()=>{});if(gen!==previewGeneration)return;showOfficePreview(data);return}
  if(IMAGE_TYPES.has(ext)){const blob=await fileBlob(f);if(gen!==previewGeneration)return;downloadedImage=URL.createObjectURL(blob);const image=el('img','image-preview');image.alt=f.name;image.onerror=()=>{if(gen===previewGeneration)$('#preview-stage').replaceChildren(el('p','muted','This browser cannot show this image format. You can still download it.'))};image.src=downloadedImage;$('#preview-stage').replaceChildren(image);return}
  if(OFFICE_CONVERT_TYPES.has(ext)){$('#preview-stage').replaceChildren(el('p','muted','Folio cannot show .'+ext+' files directly. Turn it into a PDF to read it here.'));return}
  $('#preview-stage').replaceChildren(el('p','muted','Preview unavailable for this format. Download the file or open it in a compatible editor.'));
@@ -144,7 +144,7 @@ async function showTrash(){
  }catch(e){toast(e.message)}
 }
 document.addEventListener('DOMContentLoaded',()=>{
- const d=previewDialog();d.addEventListener('close',()=>{if(!d.open)cleanupPreview()});$('#preview-close').onclick=()=>leaveFile();$('#preview-share').onclick=()=>{if(previewFile&&!previewFile.blob)shareFile(previewFile)};$('#manage-cancel').onclick=()=>$('#manage-dialog').close();
+ const d=previewDialog();d.addEventListener('close',()=>{if(!d.open){delete d.dataset.moved;cleanupPreview()}});$('#preview-close').onclick=()=>leaveFile();$('#preview-share').onclick=()=>{if(previewFile&&!previewFile.blob)shareFile(previewFile)};$('#manage-cancel').onclick=()=>$('#manage-dialog').close();
  $('#prev-page').onclick=()=>{if(pdfDoc&&pageNumber>1){pageNumber--;paintPage()}};$('#next-page').onclick=()=>{if(pdfDoc&&pageNumber<pdfDoc.numPages){pageNumber++;paintPage()}};
  $('#zoom-out').onclick=()=>{zoomScale=Math.max(.5,zoomScale-.25);paintPage()};$('#zoom-in').onclick=()=>{zoomScale=Math.min(2,zoomScale+.25);paintPage()};
 });
