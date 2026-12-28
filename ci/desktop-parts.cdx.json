@@ -6,11 +6,11 @@
   "properties": [
    {
     "name": "folio:Cargo.toml",
-    "value": "24010b0287f579bf9a673fa2f66079bcdea6e497d9997e908c2f4937a4c4faea"
+    "value": "ff8679f092dbdd5eb8481567c4bf4da2864ab8e353b4664646e611fa6e6f9dcc"
    },
    {
     "name": "folio:Cargo.lock",
-    "value": "92cd8d90ccf532c31e16904b9b53338a5f83812b792fbc42bff005a1569926f6"
+    "value": "a463eb1627126797fbaf3a83428365da32561f2cccfd0ca468335a358f90f0af"
    }
   ]
  },

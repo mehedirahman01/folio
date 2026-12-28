@@ -1,60 +1,104 @@
-/* Only in the desktop app, after all other scripts: engines lie on the computer, files come and go through the system's own windows. */
+/* Only in the desktop app, after all other scripts: engines lie on the computer, files come from there and go back there. */
 const native=(command,data,options)=>window.__TAURI_INTERNALS__.invoke(command,data,options);
 packState=async id=>{const p=(await catalog()).packs[id];return p?{installed:true,available:true,bytes:p.bytes}:{installed:false,available:false,bytes:0}};
 installBrowserPack=removeBrowserPack=packState;
 const nameInHex=n=>[...new TextEncoder().encode(n)].map(b=>b.toString(16).padStart(2,'0')).join('');
-async function openFromComputer(){
- const added=[];for(const f of await native('choose'))added.push(await storeFile(safeName(f.name),new Blob([await native('read',{id:f.id})])));
- await refresh();if(added.length)toast(added.length===1?'Added '+added[0].path:added.length+' files added',true);return added
+/* ---- files of this computer. Folio keeps its own copy; "link" on it is the number the app gave the original, and saving goes to both. ---- */
+const setLink=(path,link)=>tx(['files'],'readwrite',async t=>{const s=t.objectStore('files'),x=await reqResult(s.get(path));if(x)await reqResult(s.put({...x,link}))});
+const linkOf=async path=>(await getStore('files',path))?.link;
+const plainReplace=replaceFile,plainRestore=restoreVersion,asking=new Set();
+async function takeFile({id,name,changed}){
+ const known=(await listStore('files')).find(x=>x.link===id);if(known&&!changed)return known.path;
+ const blob=new Blob([await native('read',{id})],{type:/\.pdf$/i.test(name)?'application/pdf':''});
+ if(known){await plainReplace(known.path,blob,true);return known.path} // Changed by another program: Folio's version so far stays under "Earlier versions".
+ const {path}=await storeFile(safeName(name),blob);await setLink(path,id);return path
 }
-const saveToComputer=async(name,blob)=>native('save',new Uint8Array(await blob.arrayBuffer()),{headers:{name:nameInHex(name)}});
-/* Until the full app has real menus: one bar with what the trial is about. */
-function trialBar(){
- const bar=el('div','trial-bar'),work=(label,run)=>button(label,async()=>{try{await run()}catch(e){toast(e.message||String(e))}},'secondary');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 16px';
- const newest=(...kinds)=>state.files.find(f=>!kinds.length||kinds.includes(extension(f)));
- const need=(f,what)=>{if(!f)throw Error('First open '+what+'.');return f};
- bar.append(el('strong','','Folio Trial'),work('1. Open from this computer',openFromComputer),
-  work('2. Edit the newest Office file',()=>openOfficeEditor(need(newest('docx','xlsx','pptx','doc','xls','ppt'),'a Word, Excel or PowerPoint file'))),
-  work('3. Make a PDF of it',async()=>{const f=need(newest('docx','xlsx','pptx','doc','xls','ppt'),'a Word, Excel or PowerPoint file'),b=await officeBytes(new File([(await localFile(f.path)).blob],filename(f.path)),toast);const r=await storeFile(f.path.replace(/\.[^.]+$/,'.pdf'),b);await refresh();toast('Made '+r.path,true)}),
-  work('4. Save the newest file to this computer',async()=>{const f=need(newest(),'a file');if(await saveToComputer(filename(f.path),(await localFile(f.path)).blob))toast('Saved',true)}),
-  work('5. Print',()=>window.print()));
- document.body.prepend(bar)
+async function takeFiles(list,bad=[]){
+ const paths=[];for(const f of list)try{paths.push(await takeFile(f))}catch(e){bad.push(f.name+': '+(e.message||e))}
+ await refresh();for(const text of bad)toast(text);if(!paths.length)return;
+ /* Someone who only looks at a file loses nothing when the next one takes its place. */
+ const open=document.querySelectorAll('dialog[open]');if(open.length===1&&open[0].id==='document-preview'&&!outputs.length)closePreview();
+ const f=state.files.find(x=>x.path===paths[0]);if(paths.length>1||!f||document.querySelector('dialog[open]')||!screen.hidden){toast(paths.length===1?'Added '+paths[0]:paths.length+' files added',true);if(paths.length>1&&screen.hidden&&!document.querySelector('dialog[open]'))show('library');return}
+ if(OFFICE_SAVE_AS[extension(f)])openOfficeEditor(f);else openFile(f)
 }
-/* The app tries itself on GitHub's machines. Every step is written down, so that a hang shows where it happened. */
-async function trialTest(info){
- const out={...info,browser:navigator.userAgent,secure:isSecureContext,isolated:crossOriginIsolated,sharedMemory:typeof SharedArrayBuffer!=='undefined',cores:navigator.hardwareConcurrency,opened:Math.round(performance.now()),checks:{}};
- const limit=(promise,seconds)=>Promise.race([promise,new Promise((_,no)=>setTimeout(()=>no(Error('No answer after '+seconds+' s')),seconds*1000))]);
- const check=async(name,seconds,run)=>{const t=performance.now();let ok=true,note;await native('step',{text:'begin '+name});try{note=await limit(run(),seconds)}catch(e){ok=false;note=String(e?.message||e)}out.checks[name]={ok,seconds:+((performance.now()-t)/1000).toFixed(1),note};await native('step',{text:(ok?'passed ':'FAILED ')+name+': '+JSON.stringify(note)})};
- const until=async(test,what)=>{for(;;){const v=test();if(v)return v;await new Promise(r=>setTimeout(r,200))}};
- const sure=(ok,text)=>{if(!ok)throw Error(text)};
- const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
- if(info.again){
-  await check('files are still there after a restart',20,async()=>{const f=await localFile('Trial.docx');sure(f.blob.size>1000,'The file is empty');return f.blob.size+' bytes'});
-  await check('key store after a restart',20,async()=>{const v=await native('secret',{});sure(v==='otter','The value is gone: '+v);return 'kept'});
-  return native('finish',{name:'second',result:out})
- }
- await check('shared memory',5,async()=>{sure(out.secure&&out.isolated&&out.sharedMemory,'secure '+out.secure+', isolated '+out.isolated+', shared memory '+out.sharedMemory)});
- await check('only its own files',10,async()=>{const r=await originalFetch('/headers.json');sure(r.status===404,'headers.json is readable');await native('choose_folder').then(()=>sure(false,'An unknown command was accepted'),()=>{});const outside=await originalFetch('https://example.com/').then(()=>true,()=>false);sure(!outside,'The page could reach another website')});
- await check('native window to app and back, 20 MB',60,async()=>{const a=crypto.getRandomValues(new Uint8Array(65536)),d=new Uint8Array(20*2**20);for(let i=0;i<d.length;i+=a.length)d.set(a,i);const b=new Uint8Array(await native('echo',d));sure(b.length===d.length+1&&same(b.subarray(0,1e5),d.subarray(0,1e5)),'Not the same data');return b[b.length-1]?'as bytes':'as a list of numbers (slow)'});
- await check('Word: open, type, save',150,async()=>{
-  await storeFile('Trial.docx',await (await originalFetch('/workspace/blank/en.docx')).blob());await refresh();openOfficeEditor(state.files.find(f=>f.path==='Trial.docx'));
-  const inside=await until(()=>{const f=document.querySelector('.office-editor iframe');return f&&!document.querySelector('.office-wait')&&editorInside(f,'DOCX')});await new Promise(r=>setTimeout(r,2000));
-  inside.api.asc_enterText([...'Hallo aus der App, বাংলা'].map(c=>c.codePointAt(0)));await new Promise(r=>setTimeout(r,1000));
-  document.querySelector('.office-editor .office-save').click();await until(()=>document.querySelector('.office-title span').textContent==='Saved');
-  const {default:JSZip}=await import('/assets/jszip.min-BJikmfrD.js'),x=await (await JSZip.loadAsync(await (await localFile('Trial.docx')).blob.arrayBuffer())).file('word/document.xml').async('text');
-  sure(x.replace(/<[^>]+>/g,'').includes('Hallo aus der App, বাংলা'),'The text is not in the saved file');document.querySelector('.office-editor header button').click();await until(()=>!document.querySelector('.office-editor'))});
- const words=async pdf=>{const m=await pdfModule(),d=await m.getDocument({data:new Uint8Array(await pdf.arrayBuffer()),isEvalSupported:false}).promise,t=[];for(let i=1;i<=d.numPages;i++)t.push(...(await (await d.getPage(i)).getTextContent()).items.map(x=>x.str));return t.join('')};
- // On the Intel Mac this took 176 s, on the others 6 to 9. Each start of the engine and each of its messages gets a time, so a restart by office-guard.js can be told from a slow computer.
- const said=new Set(),tell=text=>native('step',{text:'converter: '+text}).catch(()=>{}),PlainWorker=Worker;window.Worker=class extends PlainWorker{constructor(...a){super(...a);tell('new worker '+String(a[0]).split('/').pop().slice(0,60))}};
- let pdf=null;await check('Word to PDF, first time',200,async()=>{pdf=await officeBytes(new File([(await localFile('Trial.docx')).blob],'Trial.docx'),m=>{if(!said.has(m)){said.add(m);tell(m)}});window.Worker=PlainWorker;const t=await words(pdf);sure(t.includes('Hallo aus der App'),'The PDF says: '+t.slice(0,80));return pdf.size+' bytes'});
- await check('Excel to PDF',90,async()=>{const t=await words(await officeBytes(new File(['Name;Betrag\nAnna;12,50\n'],'t.csv')));sure(t.includes('Anna'),'The PDF says: '+t.slice(0,80))});
- if(!pdf){const {PDFDocument}=await pdfLib(),d=await PDFDocument.create();d.addPage();pdf=new Blob([await d.save()])} // The next checks don't depend on the converter.
- await check('merge PDFs',30,async()=>{const {PDFDocument}=await pdfLib(),d=await PDFDocument.create();for(let i=0;i<2;i++){const s=await PDFDocument.load(await pdf.arrayBuffer());(await d.copyPages(s,s.getPageIndices())).forEach(p=>d.addPage(p))}const n=(await PDFDocument.load(await d.save())).getPageCount();sure(n===2,n+' pages')});
- await check('save to the computer',30,async()=>{sure(await saveToComputer('../Übung বাংলা.pdf',pdf),'Not saved');return pdf.size});
- await check('encrypted sharing',30,async()=>{const {generateHybridIdentity,identityToRecipient}=await ageModule(),mine=await generateHybridIdentity(),other=await generateHybridIdentity(),sealed=await encryptFor([await identityToRecipient(mine)],new Uint8Array([1,2,3]));
-  sure(same(await decryptWith(mine,sealed),new Uint8Array([1,2,3])),'Not the same file');await decryptWith(other,sealed).then(()=>sure(false,'A stranger could open it'),()=>{});
-  const k=await crypto.subtle.generateKey('Ed25519',false,['sign','verify']),t=new Uint8Array([1]);sure(await crypto.subtle.verify('Ed25519',k.publicKey,await crypto.subtle.sign('Ed25519',k.privateKey,t),t),'Signature is wrong')});
- await check('key store',30,async()=>{const v=await native('secret',{value:'otter'});sure(v==='otter','Got '+v)});
- await native('finish',{name:'first',result:out})
+const openFromComputer=async()=>takeFiles(await native('choose'));
+/* One after the other: two files opened quickly must not both look for the same free name. */
+let taking=Promise.resolve();const takeArrived=()=>taking=taking.then(async()=>takeFiles(...await native('arrived'))).catch(e=>toast(e.message||String(e)));
+const bytesOf=async blob=>new Uint8Array(await blob.arrayBuffer());
+const saveToComputer=async(name,blob)=>native('save',await bytesOf(blob),{headers:{name:nameInHex(name)}});
+/* Errors don't undo the saving in Folio: the work is safe there, and the message says what is missing. */
+async function writeBack(path,blob,over=false){
+ const id=await linkOf(path);if(!id||asking.has(id))return;const name=filename(path);
+ try{
+  const said=await native('update',await bytesOf(blob),{headers:{id:String(id),over:over?'yes':'no'}});
+  if(said==='gone'){await setLink(path,undefined);toast('The original of “'+name+'” was moved or deleted. Your changes are saved in Folio.')}
+  if(said==='changed'){
+   asking.add(id);const now=async()=>(await localFile(path)).blob;
+   const d=openSheet('Changed in another program',el('p','','“'+name+'” on this computer is newer than the version you opened here. Your changes are safe in Folio.'),
+    button('Save mine as a copy',async()=>{d.close();try{const copy=await saveToComputer(name,await now());if(copy)await setLink(path,copy)}catch(e){toast(e.message||String(e))}},'primary'),
+    button('Replace the other version',async()=>{asking.delete(id);d.close();await writeBack(path,await now(),true)},'secondary'));d.classList.add('ask-sheet');d.addEventListener('close',()=>asking.delete(id))}
+ }catch(e){toast('“'+name+'” is saved in Folio, but not in its original place: '+(e.message||e))}
 }
-addEventListener('load',async()=>{try{const info=await native('trial');if(info.test)await trialTest(info);else trialBar()}catch(e){document.title='Folio: '+(e.message||e);console.error(e)}});
+replaceFile=async(p,blob,keep)=>{const r=await plainReplace(p,blob,keep);await writeBack(p,blob);return r};
+restoreVersion=async(p,modified)=>{const r=await plainRestore(p,modified);await writeBack(p,(await localFile(p)).blob);return r};
+/* Every "Download" asks where to save: there is no download list in an app. */
+const plainClick=HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click=function(){
+ if(!this.download||!this.href.startsWith('blob:'))return plainClick.call(this);const name=this.download;
+ originalFetch(this.href).then(r=>r.blob()).then(b=>saveToComputer(name,b)).then(id=>{if(id)toast('Saved '+name,true)}).catch(e=>toast(e.message||String(e)))
+};
+/* ---- menus and closing ---- */
+const openEditor=()=>document.querySelector('.office-editor');
+async function saveCopy(){
+ const d=openEditor();if(d){await d._save(true);return downloadFile({path:d._path()})}
+ if(outputs.length)return $('#download-output').click();
+ toast('Open a file first.')
+}
+/* Pages go to the printer as pictures, about 200 dots per inch: the three systems' web views print a PDF differently or not at all. They stay in the page until the next printing, because nobody tells when the print window is done. */
+let printing=false,printURLs=[];
+async function printPages(file,name){
+ const ext=extension({name}),pages=el('div');pages.id='print-pages';const urls=[],add=async canvas=>{const url=URL.createObjectURL(await canvasBlob(canvas,'image/jpeg',.92)),img=el('img');urls.push(url);img.alt='';img.src=url;await img.decode();pages.append(img)};
+ try{
+  if(IMAGE_TYPES.has(ext)){const b=await photoBitmap(new File([file],name,{type:file.type})),c=el('canvas'),k=Math.min(1,4096/Math.max(b.width,b.height));c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);await add(c)}
+  else{const pdf=ext==='pdf'?file:OFFICE_CONVERT_TYPES.has(ext)?await officeBytes(new File([file],name),t=>toast(t)):null;if(!pdf)throw Error('Folio cannot print this kind of file. Turn it into a PDF first.');await rasterPages(pdf,'',200/72,add)}
+ }catch(e){urls.forEach(u=>URL.revokeObjectURL(u));throw e?.name==='PasswordException'?Error('This PDF is protected. Remove its password first, then print it.'):e}
+ document.querySelector('#print-pages')?.remove();printURLs.forEach(u=>URL.revokeObjectURL(u));printURLs=urls;document.body.append(pages);await native('print')
+}
+async function printOpen(){
+ if(printing)return;printing=true;
+ try{
+  const d=openEditor(),shown=document.querySelector('#document-preview').open&&previewFile;let f=shown;
+  if(d){await d._save(true);f=await localFile(d._path());f={name:filename(d._path()),blob:f.blob}}
+  else if(!f&&outputs.length)f=outputs.find(o=>/\.pdf$/i.test(o.name))||outputs[0];
+  if(!f)return toast('Open a file first.');toast('Preparing the pages…');await printPages(await fileBlob(f),f.name);toastBox.hidden=true
+ }finally{printing=false}
+}
+const paper4print=new CSSStyleSheet();paper4print.replaceSync('#print-pages{display:none}@page{margin:0}@media print{html,body{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important}body>*{display:none!important}body>#print-pages{display:block!important}#print-pages img{display:block;width:100vw;height:99.5vh;object-fit:contain;break-after:page}#print-pages img:last-child{break-after:auto}}');
+document.adoptedStyleSheets=[...document.adoptedStyleSheets,paper4print];
+async function mayClose(){
+ const d=openEditor();if(d?._save)await d._save(true);
+ if(outputs.length||asking.size)return false;
+ return !(editModes.some(m=>m[0]===active)&&!screen.hidden&&!frame.hidden&&!editDone&&await editTouched().catch(()=>true))
+}
+let closing=false;
+async function closeFolio(){
+ await native('leave',{now:false});if(closing)return;closing=true;
+ try{let fine=false;try{fine=await mayClose()}catch{}if(fine)return await native('leave',{now:true});
+  const d=openSheet('Close without saving?',el('p','muted','Something you made or changed is not saved yet.'),button('Stay',()=>d.close(),'primary'),button('Close Folio',()=>native('leave',{now:true}),'secondary'));d.classList.add('ask-sheet')
+ }finally{closing=false}
+}
+/* Signing in and connecting Drive happen in the person's own browser; the answer comes back here. Links for other people lead to the website. */
+siteAddress='https://foliospace.pages.dev';
+async function takeReturned(){
+ const text=await native('returned');if(!text)return;const p=new URLSearchParams(text);
+ if(p.get('state').startsWith('drive.'))await driveAnswer(p);else await googleAnswer(p);
+ await afterSignIn(!p.get('state').startsWith('drive.'),p.get('state').startsWith('drive.'));autoSync();render()
+}
+const desktopMenus={};
+window.desktopMenu=what=>{
+ const run={returned:takeReturned,open:openFromComputer,arrived:takeArrived,close:closeFolio,copy:saveCopy,print:printOpen,save:()=>{const b=document.querySelector('.office-editor .office-save');if(b)b.click();else if(outputs.length)$('#save-output').click()},...desktopMenus}[what];
+ if(run)return Promise.resolve(run()).catch(e=>toast(e.message||String(e)));
+ if(['home','library','tools','about'].includes(what)&&!document.querySelector('dialog[open]')){if(screen.hidden)show(what==='about'?'connect':what);else leaveTool()}
+};
+/* The app can try itself: apps/desktop/selftest.py starts it with a folder for the results. Nobody else gets that part. */
+addEventListener('load',async()=>{try{const info=await native('trial');if(info.test){const s=el('script');s.src='/workspace/selftest.js';s.onload=()=>selfTest(info);document.head.append(s)}else takeArrived()}catch(e){document.title='Folio: '+(e.message||e);console.error(e)}});

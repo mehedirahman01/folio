@@ -60,13 +60,13 @@ async function replaceFile(p,blob,keep=false){p=pathCheck(p);if(!(blob instanceo
   const s=t.objectStore('files'),m=t.objectStore('meta'),old=await reqResult(s.get(p)),all=await reqResult(m.get('cloud-files'))||{},hit=Object.keys(all).find(id=>all[id].path===p),place=old?.place||(hit&&all[hit].place);
   if(hit){delete all[hit];await reqResult(m.put(all,'cloud-files'))}
   const versions=keep&&old?withVersion(old):old?.versions;
-  await reqResult(s.put({path:p,...stored,modified:Date.now()/1000,...(place?{place}:{}),...(versions?{versions}:{})}));return {path:p,ok:true}});touched();return r
+  await reqResult(s.put({path:p,...stored,modified:Date.now()/1000,...(place?{place}:{}),...(old?.link?{link:old.link}:{}),...(versions?{versions}:{})}));return {path:p,ok:true}});touched();return r
 }
 async function fileVersions(p){return ((await getStore('files',pathCheck(p)))?.versions||[]).map(v=>({modified:v.modified,size:v.data?v.data.byteLength:v.size??v.blob.size}))}
 /* Going back keeps the version that is left, so it can be undone the same way. */
 async function restoreVersion(p,modified){p=pathCheck(p);
  await tx(['files'],'readwrite',async t=>{const s=t.objectStore('files'),x=await reqResult(s.get(p)),v=x?.versions?.find(v=>v.modified===modified);if(!v)throw Error('This version is no longer there');
-  const {kept,modified:_,...content}=v,{path,place}=x;await reqResult(s.put({path,...(place?{place}:{}),...content,modified:Date.now()/1000,versions:withVersion(x)}))});touched();return {path:p,ok:true}
+  const {kept,modified:_,...content}=v,{path,place,link}=x;await reqResult(s.put({path,...(place?{place}:{}),...(link?{link}:{}),...content,modified:Date.now()/1000,versions:withVersion(x)}))});touched();return {path:p,ok:true}
 }
 async function dropOldVersions(){const limit=Date.now()/1000-KEEP_DAYS*86400,old=x=>x.versions?.some(v=>v.kept<limit);
  for(const {path} of (await listStore('files')).filter(old))await tx(['files'],'readwrite',async t=>{const s=t.objectStore('files'),x=await reqResult(s.get(path));if(!x||!old(x))return;const {versions,...rest}=x,left=versions.filter(v=>v.kept>=limit);await reqResult(s.put({...rest,...(left.length?{versions:left}:{})}))})}
@@ -96,7 +96,7 @@ async function localManage(q){const mode=q.get('action');
  if(!['move','duplicate'].includes(mode))throw Error('Unknown document operation');
  const dest=mode==='duplicate'?p:pathCheck(q.get('dest'));if(parentPath(dest)&&!await reqResult(t.objectStore('folders').get(parentPath(dest))))throw Error('Folder does not exist');
  if(mode==='move'&&p===dest)return {path:p,ok:true};
- const path=await availablePath(t,dest);if(mode==='duplicate')delete item.versions;await reqResult(f.add({...item,path,modified:Date.now()/1000}));if(mode==='move')await reqResult(f.delete(p));return {path,ok:true}
+ const path=await availablePath(t,dest);if(mode==='duplicate'){delete item.versions;delete item.link}await reqResult(f.add({...item,path,modified:Date.now()/1000}));if(mode==='move')await reqResult(f.delete(p));return {path,ok:true}
 });if(mode!=='purge')touched();return r}
 async function downloadBrowserFile(f){try{const item=await localFile(f.path),url=URL.createObjectURL(item.blob),a=document.createElement('a');a.href=url;a.download=filename(item.path);a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){toast(e.message)}}
 async function exportBrowserFile(f){const item=await localFile(f.path);const file=new File([item.blob],filename(item.path),{type:item.blob.type||'application/octet-stream'});if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:file.name})}else await downloadBrowserFile(f)}

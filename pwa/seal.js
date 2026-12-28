@@ -170,7 +170,7 @@ async function sealedLink(d){
  const sealed=await encryptFor([await identityToRecipient(secret)],bytes),r=await rpc('folio_begin_link',{link_id:id,file_size:sealed.size,hours:d.hours,max_opened:d.opens}).catch(roomHint);let done;
  try{await uploadPackage(r.object_path,sealed);done=await rpc('folio_finish_link',{link_id:id})}
  catch(e){await cancelLink(id).catch(()=>{});throw e}
- const url=location.origin+'/workspace/#open='+id.replaceAll('-','')+'.'+secret.slice(KEY_START.length).toLowerCase();await noteShared(id,{name,url,locked:!!d.password});return {url,name,until:done.expires_at}
+ const url=siteAddress+'/workspace/#open='+id.replaceAll('-','')+'.'+secret.slice(KEY_START.length).toLowerCase();await noteShared(id,{name,url,locked:!!d.password});return {url,name,until:done.expires_at}
 }
 async function sealedLinks(){const list=await rpc('folio_links',{});for(const l of list)l.note=await sharedNote(l.id)||null;return list}
 async function cancelLink(id){const r=await rpc('folio_cancel_link',{link_id:id});await dropShared(id);await removePackage(r.object_path);return {ok:true}}

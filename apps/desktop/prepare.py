@@ -4,7 +4,7 @@ Large engine files come back in one piece, and what only a website needs is left
 import json, os, shutil, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; WEB = Path(sys.argv[1] if len(sys.argv) > 1 else HERE.parent.parent / 'dist-web').resolve(); SITE = HERE / 'site'
-OUT = {'sw.js', '_headers', '_redirects', 'cloud-config.json', 'manifest.webmanifest', 'folio-source.zip'}
+OUT = {'sw.js', '_headers', '_redirects', 'manifest.webmanifest', 'folio-source.zip'}
 
 def rules(text):
     """Cloudflare's _headers as a list, most special address first. A line "! Name" takes a header away again."""
@@ -14,10 +14,10 @@ def rules(text):
         elif line.strip() and not line.strip().startswith('!'): name, value = line.strip().split(':', 1); found[start][name] = value.strip()
     every = found.pop('/*'); out = [[p.removesuffix('*'), {**every, **h}] for p, h in found.items() if p.endswith('/*') and p != '/downloads/*'] + [['/', every]]
     for _, h in out:
-        # The app has no server in this trial. The window talks to the native part through ipc:.
+        # The same servers as on the website. The window talks to the native part through ipc:.
         parts = [d.split() for d in h['Content-Security-Policy'].split(';') if d.strip()]
         for d in parts:
-            if d[0] == 'connect-src': d[1:] = [x for x in d[1:] if not x.startswith('https:')] + ['ipc:', 'http://ipc.localhost']
+            if d[0] == 'connect-src': d += ['ipc:', 'http://ipc.localhost']
         h['Content-Security-Policy'] = '; '.join(' '.join(d) for d in parts)
     return [[p, list(h.items())] for p, h in out]
 
@@ -38,8 +38,8 @@ for name, c in catalog['chunks'].items():
     if (SITE / name[1:]).stat().st_size != c['bytes']: sys.exit(f'{name} is not complete')
 start = SITE / 'workspace/index.html'; html = start.read_text(); start.unlink()
 if html.count('</body>') != 1: sys.exit('The start page is not as expected')
-start.write_text(html.replace('</body>', '<script src="/workspace/desktop.js" defer></script></body>'))
-for name in ('desktop.js', 'trial-probe.html', 'trial-probe.js'): shutil.copy2(HERE / name, SITE / 'workspace' / name)
+start.write_text(html.replace('</body>', '<script src="/workspace/desktop.js" defer></script><script src="/workspace/folder.js" defer></script></body>'))
+for name in ('desktop.js', 'folder.js', 'returned.html', 'returned.css', 'returned.js', 'selftest.js'): shutil.copy2(HERE / name, SITE / 'workspace' / name)
 shutil.copy2(HERE / 'RUST-LICENSES.txt', SITE)
 (SITE / 'headers.json').write_text(json.dumps(rules((WEB / '_headers').read_text())))
 files = [f for f in SITE.rglob('*') if f.is_file()]; print(len(files), 'files,', sum(f.stat().st_size for f in files) // 2**20, 'MB')

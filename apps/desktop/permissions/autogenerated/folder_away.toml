@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-folder-away"
+description = "Enables the folder_away command without any pre-configured scope."
+commands.allow = ["folder_away"]
+
+[[permission]]
+identifier = "deny-folder-away"
+description = "Denies the folder_away command without any pre-configured scope."
+commands.deny = ["folder_away"]

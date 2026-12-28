@@ -5,5 +5,5 @@
   "local": false,
   "remote": { "urls": ["http://127.0.0.1:47815/*"] },
   "windows": ["main"],
-  "permissions": ["allow-choose", "allow-read", "allow-save", "allow-trial", "allow-step", "allow-finish", "allow-secret", "allow-echo"]
+  "permissions": ["allow-choose", "allow-arrived", "allow-read", "allow-save", "allow-update", "allow-leave", "allow-returned", "allow-print", "allow-folder", "allow-folder-choose", "allow-folder-leave", "allow-folder-new", "allow-folder-move", "allow-folder-away", "allow-trial", "allow-step", "allow-finish", "allow-secret", "allow-echo"]
 }

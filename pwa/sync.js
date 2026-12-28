@@ -66,7 +66,7 @@ async function putSynced(path,blob,{expect=null,place,modified,entry}={}){
   const s=t.objectStore('files'),m=t.objectStore('meta'),cur=await reqResult(s.get(path)),all=await reqResult(m.get('cloud-files'))||{};
   if(entry){if(!all[entry]||all[entry].path!==path)return false;delete all[entry];await reqResult(m.put(all,'cloud-files'))}
   else if(expect===null?await taken(t,path):cur?.modified!==expect)return false;
-  await ensureFolders(t,path);const own=place||(cur?.place);await reqResult(s.put({path,...stored,modified:modified||Date.now()/1000,...(own?{place:own}:{}),...(cur?.versions?{versions:cur.versions}:{})}));return true})
+  await ensureFolders(t,path);const own=place||(cur?.place);await reqResult(s.put({path,...stored,modified:modified||Date.now()/1000,...(own?{place:own}:{}),...(cur?.link?{link:cur.link}:{}),...(cur?.versions?{versions:cur.versions}:{})}));return true})
 }
 /* Finds a free name near the wanted one and moves a file or a Drive-only entry there. Returns the path, or '' if the file changed. */
 async function moveSynced(l,to){return tx(['files','folders','meta'],'readwrite',async t=>{

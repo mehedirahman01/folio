@@ -3,6 +3,8 @@
    survives a reload; Google tokens stay in memory. The service worker never caches either. */
 let cfg=null,cloudSession=null,cloudEnabled=false,cloudBusy=false,cloudLast=null,cloudError=null,cloudConnection=null,cloudProgress=null;
 const cloudLimit=25*1024*1024,driveLimit=50*1024*1024;
+/* Where links for other people lead. The desktop app has an address of its own that works on this computer only. */
+let siteAddress=location.origin;
 async function cloudConfig(){
  if(cfg)return cfg;try{const r=await originalFetch('/cloud-config.json',{cache:'no-store'});if(!r.ok)return null;const c=await r.json();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.url)||!c.anon_key||c.anon_key.startsWith('sb_secret_'))return null;
  if(c.anon_key.split('.').length===3){const p=c.anon_key.split('.')[1].replaceAll('-','+').replaceAll('_','/');if(JSON.parse(atob(p.padEnd(Math.ceil(p.length/4)*4,'='))).role!=='anon')return null}
@@ -192,6 +194,13 @@ async function browserConnected(d){
  if(a==='cancel'){const r=await rpc('folio_cancel_transfer',{transfer_id:d.id});try{await sbCall('/storage/v1/object/folio-transfers/'+r.object_path.split('/').map(encodeURIComponent).join('/'),'DELETE')}catch{return {cancelled:true,cleanup_pending:true}}return {cancelled:true}}
  throw Error('Unknown connected action')
 }
+/* What Google answered, on the website from the address and in the desktop app from the person's browser. */
+async function googleAnswer(p){
+ try{if(!p.has('id_token'))throw Error(p.get('error')==='access_denied'?'Google sign-in was cancelled.':'Google sign-in did not work. Try again.');await browserConnected({action:'google-finish',token:p.get('id_token'),state:p.get('state')});toast('Signed in',true)}catch(e){toast(e.message)}show('account')
+}
+async function driveAnswer(p){
+ try{if(!p.has('code'))throw Error('Google Drive was not connected.');await browserConnected({action:'drive-complete',code:p.get('code'),state:p.get('state')});toast('Google Drive connected',true)}catch(e){toast(cloudSession?e.message:'Sign in to Folio in this browser, then connect Google Drive again.')}show('account')
+}
 /* Google returns here after approval. Remove the one-use code from the address bar at once. */
 const inQuery=new URLSearchParams(location.search),inHash=new URLSearchParams(location.hash.slice(1)),stateOf=p=>(p.get('state')||'').split('.')[0];
 const driveReturn=location.hash.startsWith('#drive-link?')?new URLSearchParams(location.hash.slice(12)):stateOf(inQuery)==='drive'?inQuery:null;
@@ -204,7 +213,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
  if(emailReturn){show('account');toast(emailReturn.startsWith('#error')?'That email link did not work or has expired. Try signing in.':'Email confirmed. You can sign in now.')}
  await restoreSession();
  if(signinReturn.has('code')||signinReturn.has('error')){try{if(!signinReturn.has('code'))throw Error(signinReturn.get('error')==='access_denied'?'Google sign-in was cancelled.':'Google sign-in did not work. Try again.');await browserConnected({action:'google-finish',code:signinReturn.get('code')});toast('Signed in',true)}catch(e){toast(e.message)}show('account')}
- if(googleReturn){try{if(!googleReturn.has('id_token'))throw Error(googleReturn.get('error')==='access_denied'?'Google sign-in was cancelled.':'Google sign-in did not work. Try again.');await browserConnected({action:'google-finish',token:googleReturn.get('id_token'),state:googleReturn.get('state')});toast('Signed in',true)}catch(e){toast(e.message)}show('account')}
- if(driveReturn){try{if(!driveReturn.has('code'))throw Error('Google Drive was not connected.');await browserConnected({action:'drive-complete',code:driveReturn.get('code'),state:driveReturn.get('state')});toast('Google Drive connected',true)}catch(e){toast(cloudSession?e.message:'Sign in to Folio in this browser, then connect Google Drive again.')}show('account')}
+ if(googleReturn)await googleAnswer(googleReturn);
+ if(driveReturn)await driveAnswer(driveReturn);
  linkSheet();autoSync();await afterSignIn(!!googleReturn||signinReturn.has('code'),!!driveReturn);sendWaitingReports()
 });
