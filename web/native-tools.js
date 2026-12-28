@@ -169,7 +169,7 @@ function openNative(id,name,initial=[],goOn=false,preset=''){
   for(const out of results){
    resultPanel.append(resultRow(out,startFolder,id==='protect-pdf'?usedPassword:'',null,results.length===1,()=>{left.delete(out);if(!left.size&&mine){mine=false;unfinished.drop(id)}}));
   }
-resultPanel.append(el('p','muted centre','Your original is unchanged.'));
+  resultPanel.append(el('p','muted centre','Your original is unchanged.'),doneRow(()=>openTool(id,name)));
  }
  async function process(){
   if(busy||!ready||files.length<(spec.min||1))return;

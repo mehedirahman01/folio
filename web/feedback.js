@@ -1,5 +1,5 @@
 /* Report a problem or suggest something. Works without an account; without internet the report waits on the device. */
-const FOLIO_VERSION='1.17.3',REPORT_DRAFT='folio-report';
+const FOLIO_VERSION='1.18',REPORT_DRAFT='folio-report';
 const recentFaults=[];
 for(const kind of ['error','unhandledrejection'])window.addEventListener(kind,e=>{const m=String(e.message||e.reason?.message||e.reason||'').slice(0,200);if(m){recentFaults.push(new Date().toISOString().slice(11,19)+' '+m);if(recentFaults.length>3)recentFaults.shift()}});
 /* What is sent along. No file, no file name, no account data. */
@@ -30,7 +30,7 @@ function reportSheet(kind){
   const r=await connectedCall('feedback',{kind:type,message:text.value.trim(),details,shots});localStorage.removeItem(REPORT_DRAFT);d.close();toast(r.waiting?'Saved. It is sent when you are back online.':'Thank you, your report was sent.',true)
  },'primary');
  const more=el('details','native-more'),list=el('dl','report-details');for(const [k,v] of Object.entries(details)){const t=Array.isArray(v)?v.join('\n')||'none':v===true?'yes':v===false?'no':String(v);list.append(el('dt','',k),el('dd','',t))}
- more.append(el('summary','','What is sent along'),el('p','muted','These details help to find the cause. Your files and their names are never included. If you are signed in, the report belongs to your account.'),list);
+ more.append(el('summary','','What is sent along'),el('p','muted','These details help to find the cause. Your files and their names are never included. If you are signed in, the report belongs to your account. Only the person who runs Folio reads it, and it is deleted after 12 months at the latest.'),list);
  text.oninput=ready;const d=openSheet('Report or suggest',types,text,input,pictures,add,more,send);d.classList.add('report-sheet');ready();return d
 }
 const reportRow=()=>lineRow('chat','Report a problem or suggest something','Takes a minute, also without an account',()=>reportSheet());

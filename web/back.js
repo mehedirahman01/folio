@@ -10,7 +10,7 @@ function stepBack(){
  const d=openPanels().at(-1);if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return}
  if(!screen.hidden)return leaveTool();
  if(inLibrary()&&trashMode)return show('library',true);
- if(inLibrary()&&folder){folder=folder.split('/').slice(0,-1).join('/');render();return}
+ if(inLibrary()&&folder){pageLeaves();folder=folder.split('/').slice(0,-1).join('/');render();animateView(content);return}
  if(trail.length>1)show(trail.at(-2),true)
 }
 {

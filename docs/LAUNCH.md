@@ -37,8 +37,9 @@ Then check, on each device:
    Without this, transfer space fills up and sending stops.
    `supabase functions deploy link --no-verify-jwt` lets people open encrypted links without an account.
 
-8. Reports and wishes that people send land in the table `folio_feedback`. Read them in the Supabase table editor;
-   Folio itself cannot show them to anyone.
+8. Reports and wishes that people send land in the table `folio_feedback`. Read them on the Reports page in
+   Folio: add your account once in the SQL editor with `insert into public.folio_admins values('<your user id>');`
+   (the id is under Authentication > Users). Nobody else sees the page.
 
 To show your own address instead of `PROJECT-REF.supabase.co` on Google's sign-in page, add
 `https://YOUR-SITE/workspace/` to the redirect addresses of the same Google client and put its public client ID into

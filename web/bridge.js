@@ -26,22 +26,27 @@
   URL.revokeObjectURL = url => {blobs.delete(url); return revoke(url);};
   /* A tool hands over its result by "downloading" it, which makes an iPhone open its own preview and share screen.
      Folio shows the result instead and downloads only when asked to. */
-  let given=0;
+  let given=0,chosen=null,turn=Promise.resolve();
+  /* These pages turn every page into a picture. Folio puts the text back, see keep-text.js. */
+  const redraws=location.pathname.match(/^\/(pdf-to-greyscale|invert-colors|text-color|adjust-colors|scanner-effect)(\.html)?$/)?.[1];
+  const textTint=()=>(document.querySelector('#text-color-input')?.value||'#000000').match(/\w\w/g).map(x=>parseInt(x,16)/255);
   /* Folio's own result panel says it worked, so the page's extra "Success" window closes itself. Errors stay. */
   const quietSuccess=()=>{const box=document.querySelector('#alert-modal');if(box&&!box.classList.contains('hidden')&&Date.now()-given<4000&&/^success/i.test(document.querySelector('#alert-title')?.textContent.trim()||''))document.querySelector('#alert-ok')?.click()};
   document.addEventListener('DOMContentLoaded',()=>{const box=document.querySelector('#alert-modal');if(box)new MutationObserver(quietSuccess).observe(box,{attributes:true,attributeFilter:['class']});
     if(matchMedia('(hover:none) and (pointer:coarse)').matches){const tap=()=>document.querySelectorAll('[data-i18n="upload.clickToSelect"]').forEach(n=>{const t=n.textContent.replace(/^Click/,'Tap');if(t!==n.textContent)n.textContent=t});tap();for(const wait of [300,1000,2500])setTimeout(tap,wait)}});
   const capture = a => {
     if (!a.download || !a.href.startsWith('blob:')) return false;
-    const url = a.href, name = a.download, existing = blobs.get(url), give=blob=>{given=Date.now();window.parent.postMessage({kind:'folio-output',name,blob},location.origin);quietSuccess()};
-    if(existing)give(existing);else fetch(url).then(r => r.blob()).then(give).catch(()=>original.call(a));
+    const url = a.href, name = a.download, existing = blobs.get(url), give=async blob=>{given=Date.now();let note='';if(redraws)try{const kept=await (await import('/workspace/keep-text.js')).keepText(redraws,chosen,blob,textTint());if(!kept)throw Error('Other pages');blob=kept}catch(e){console.warn(e);window.folioPictures=true}if(window.folioPictures){window.folioPictures=false;note='The pages are pictures now, their text can’t be searched or copied'}given=Date.now();window.parent.postMessage({kind:'folio-output',name,blob,note},location.origin);quietSuccess()};
+    /* Several results at once stay in the order in which the tool made them. */
+    const got=existing?Promise.resolve(existing):fetch(url).then(r=>r.blob());got.catch(()=>{});turn=turn.then(()=>got).then(give).catch(()=>original.call(a));
     return true;
   };
   const watch = proto => {const click=proto.click,dispatch=proto.dispatchEvent;
     proto.click=function(){if(!capture(this))return click.call(this)};
     proto.dispatchEvent=function(e){return e.type==='click'&&!e.isTrusted&&capture(this)?true:dispatch.call(this,e)}};
   watch(HTMLAnchorElement.prototype);
-  document.addEventListener('change',e=>{if(e.target.type==='file'&&e.target.files.length)window.parent.postMessage({kind:'folio-selected',files:[...e.target.files]},location.origin)},true);
+  document.addEventListener('change',e=>{if(e.target.type==='file'&&e.target.files.length)chosen=e.target.files[0];if(e.target.type==='file'&&e.target.files.length)window.parent.postMessage({kind:'folio-selected',files:[...e.target.files]},location.origin)},true);
+  document.addEventListener('drop',e=>{if(e.dataTransfer?.files.length)chosen=e.dataTransfer.files[0]},true);
   document.addEventListener('click', e => {const a=e.target.closest?.('a[download]'); if(a && e.isTrusted && capture(a))e.preventDefault();},true);
   // Form filling, stamps and advanced signing save from a viewer inside the tool page; preview those results too.
   document.addEventListener('load',e=>{

@@ -99,3 +99,22 @@ select count(refused($$select folio_send_feedback('idea','again','{}','{}')$$)) 
 select expect(refused($$select folio_send_feedback('idea','again','{}','{}')$$) like 'Too many%','reports without an account are limited') \g /dev/null
 reset role;set role authenticated;call act(2);select expect((folio_send_feedback('problem','It stops')->>'ok')::boolean and (folio_sync_choice('chosen')->>'ok')::boolean and folio_account_info()->>'sync_mode'='chosen','accounts still can, and remember their choice about sync') \g /dev/null
 reset role;
+-- The Reports page: only an account on the list, only reports, and never who sent them.
+set role authenticated;call act(1);
+select expect(folio_reports_new() is null and (select bool_and(refused(q)='Not available for this account') from unnest(array['select folio_reports()','select folio_report_shots(1)','select folio_report_mark(1,''done'','''')','select folio_report_add(''idea'',''mine'')','select folio_report_delete(1)','select folio_reports_flood()']) q),'an ordinary account can do nothing with reports') \g /dev/null
+select expect(refused($$insert into folio_admins values('00000000-0000-0000-0000-000000000001')$$) like 'permission denied%' and refused('select folio_reports_allowed()') like 'permission denied%','nobody can put themselves on the list') \g /dev/null
+reset role;insert into public.folio_admins values('00000000-0000-0000-0000-000000000003');set role authenticated;call act(3);
+select expect((select bool_and(not r ?| array['user_id','handle','email']) and bool_or((r->>'account')::boolean) and bool_or(not (r->>'account')::boolean) from jsonb_array_elements(folio_reports()) r),'the list says with or without an account, never whose') \g /dev/null
+select folio_reports_new() before \gset
+select folio_report_add('problem','Look at this again') \g /dev/null
+select expect(folio_reports_new()=:before and (folio_reports()->0->>'own')::boolean,'own notes are kept apart from reports') \g /dev/null
+select (r->>'id')::bigint r from jsonb_array_elements(folio_reports()) r where (r->>'account')::boolean and not (r->>'own')::boolean limit 1 \gset
+select folio_report_mark(:r,'planned','for the next version') \g /dev/null
+select expect(folio_reports_new()=:before-1 and refused(format('select folio_report_mark(%s,''later'','''')',:r))='This can not be saved' and refused('select folio_report_mark(999999,''done'','''')')='This report no longer exists','a report is marked, with a note') \g /dev/null
+select folio_reports_flood() gone \gset
+select expect(:gone>50 and (select bool_and((r->>'account')::boolean) and count(*)>=2 from jsonb_array_elements(folio_reports()) r),'a flood without accounts goes at once, the others stay') \g /dev/null
+select folio_report_delete(:r) \g /dev/null
+select expect(not exists(select 1 from jsonb_array_elements(folio_reports()) r where (r->>'id')::bigint=:r),'a report can be deleted') \g /dev/null
+select expect((select bool_and(refused('select * from '||t) like 'permission denied%') from unnest(array['folio_admins','folio_feedback','folio_profiles','folio_transfers','folio_links']) t),'the account on the list still cannot read any table') \g /dev/null
+reset role;update public.folio_feedback set created_at=now()-interval '13 months' where own;set role authenticated;call act(2);select folio_send_feedback('idea','Another one') \g /dev/null
+reset role;select expect((select count(*)=1 from public.folio_feedback where own),'own notes stay longer than reports') \g /dev/null

@@ -51,7 +51,10 @@ for(const [group,rows] of toolDirectory)for(const [id,name,desc] of rows)tools.p
 /* The pages on the way to this one, for back.js. A swipe already moves the page, so Folio's own movement would come on top. */
 const trail=['home'];let goingBack=false,noteDepth=()=>{};
 function noteTrail(view){const at=trail.indexOf(view);if(at<0)trail.push(view);else trail.length=at+1}
-function animateView(node){node.classList.remove('view-enter');if(goingBack)return;void node.offsetWidth;node.classList.add('view-enter')}
+/* The movement between pages is in motion.js: the page is asked for its picture before it changes, and the new one is shown after. */
+let pageLeaves=()=>{},pageEnters=node=>{},swiped=false;
+const iOS=/iP(hone|ad|od)/.test(navigator.userAgent)||/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,swipes=iOS&&navigator.maxTouchPoints>0;
+const animateView=node=>pageEnters(node);
 
 let state={files:[],folders:[],library:'',token:'',engine:false}, current='home', folder='', active='', pending=[], filter='';
 function readPrefs(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
@@ -111,7 +114,7 @@ const scrolled={};
 /* Going to another page inside the frame would count as a step in the browser's history, so the page is replaced. */
 let framePage='about:blank';
 function toolFrame(url){framePage=new URL(url,location.origin).href;frame.contentWindow.location.replace(framePage)}
-function show(view,back=false){noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
+function show(view,back=false){pageLeaves();noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',reports:'Reports',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share',reports:'account'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
 async function openFileTool(f,id,name){try{const r=await fetch('/workspace-api/file?path='+encodeURIComponent(f.path));if(!r.ok)throw Error('Cannot open file');const blob=await r.blob();openTool(id,name,[new File([blob],f.name,{type:extension(f)==='pdf'?'application/pdf':extension(f)==='png'?'image/png':['jpg','jpeg'].includes(extension(f))?'image/jpeg':'application/octet-stream'})])}catch(e){toast(e.message)}}
 /* Edit PDF is two upstream editors behind one switch: marking up pages, and changing the text already there. */
 const editModes=[['edit-pdf','Mark up'],['edit-pdf-text','Change text']];let editFile=null;
@@ -149,12 +152,25 @@ function pickFirst(id,name){
  shell.append(head,filePicker({types:PAGE_TYPES[id]||['pdf'],multi:TAKES_MANY.has(id),collect:true,take:files=>openTool(id,name,files,true)}));
  root.replaceChildren(shell);root.dataset.step='pick';root.hidden=false;toolFrame('about:blank');frame.hidden=$('#open-tab').hidden=$('#tool-title').hidden=$('#edit-modes').hidden=true
 }
-function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;editDone=false;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;screen.hidden=false;animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;toolFrame('/'+id+'.html');}
+/* A tool's page needs a moment to load and to take the file. Until then the file itself is shown, not an empty page that changes twice. */
+let coverSerial=0;
+function coverFrame(file){
+ const serial=++coverSerial;screen.querySelector('.frame-cover')?.remove();if(!file)return;
+ const cover=el('div','frame-cover'),started=Date.now();let given=0;cover.setAttribute('role','status');cover.append(paper({name:file.name,path:file.name,size:file.size,modified:0,blob:file}),el('span','muted','Opening…'));cover.style.top=$('.tool-header').offsetHeight+'px';screen.append(cover);
+ const end=()=>{cover.classList.add('gone');setTimeout(()=>cover.remove(),220)},look=()=>{
+  if(serial!==coverSerial||screen.hidden){cover.remove();return}let d=null;try{d=frame.contentDocument}catch{}
+  if(!given&&!pending.length&&d?.readyState==='complete'&&framePage!=='about:blank')given=Date.now();
+  const options=d?.querySelector('#options-panel'),busy=d?.querySelector('#loader-modal:not(.hidden)'),there=given&&!busy&&(options?!options.classList.contains('hidden'):Date.now()-given>500);
+  if(there||Date.now()-started>8000||given&&Date.now()-given>3000){end();return}setTimeout(look,60)
+ };setTimeout(look,120)
+}
+function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}pageLeaves();if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;editDone=false;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;const first=screen.hidden;screen.hidden=false;if(first)animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;coverFrame(files[0]);toolFrame('/'+id+'.html');if(id==='edit-pdf-text'&&files.length===1)offerPictureText(files[0]);}
 frame.addEventListener('load',()=>{let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&framePage.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===framePage.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.kind==='folio-command'){openPalette();return}if(e.data?.kind==='folio-selected'){if(e.data.files?.[0] instanceof File){editFile=e.data.files[0];outputPick++}return}if(e.data?.kind==='folio-output'&&e.data.blob instanceof Blob){if(editCarry){editCarry(e.data.blob);return}editDone=true;addOutput(e.data);if(/\.pdf$/i.test(e.data.name))editFile=new File([e.data.blob],e.data.name,{type:'application/pdf'})}else if(e.data?.kind==='folio-input-failed'){toast('This tool needs manual file selection. Download the file from your library and select it.')}})
 /* Results of the bundled tools. Some tools hand over several files, one after the other. */
 let outputs=[],outputPick=0;
-function addOutput({name,blob}){
+function addOutput({name,blob,note=''}){
+ if(note)toast(note);
  name=safeName(name);const now=Date.now(),old=outputs.findIndex(o=>o.name===name);
  if(old>=0&&outputs[old].pick===outputPick&&now-outputs[old].at>1500)outputs.splice(old,1);
  for(let n=2,plain=name;outputs.some(o=>o.name===name);n++)name=uniquePath(plain,n);
@@ -166,17 +182,31 @@ function drawOutput(){
  const name=one?one.name:outputs.length+' files are ready',cut=one&&name.length>16?name.length-11:name.length;text.replaceChildren(el('span','name-start',name.slice(0,cut)),el('span','name-end',name.slice(cut)));text.title=name;text.setAttribute('aria-label',(one?'Ready: ':'')+name);
  $('#preview-output').hidden=$('#share-output').hidden=!one;$('#download-output').textContent=one?'Download':'Download all'
 }
-async function keepOutputs(list){for(const o of list){const r=await save(o.blob,o.name);outputs=outputs.filter(x=>x!==o);if(list.length===1)toast('Saved '+r.path,true)}if(list.length>1)toast('Saved '+list.length+' files',true);drawOutput();await refresh()}
+async function keepOutputs(list,quiet=false){const paths=[];for(const o of list){const r=await save(o.blob,o.name);paths.push(r.path);outputs=outputs.filter(x=>x!==o);if(list.length===1&&!quiet)toast('Saved '+r.path,true)}if(list.length>1&&!quiet)toast('Saved '+list.length+' files',true);drawOutput();await refresh();return paths}
+/* The tool's page empties itself after its work. Once the result is saved, Folio shows it with what can be done next. */
+function finished(text,rows){
+ const id=active,name=$('#tool-title').textContent,root=$('#native-workbench'),shell=el('div','native-shell'),panel=el('div','panel native-results'),ready=el('div','ready');if(screen.hidden||editModes.some(m=>m[0]===id))return;
+ ready.append(icon('check'),text);panel.append(ready,...rows(),doneRow(()=>openTool(id,name)));shell.append(panel);root.replaceChildren(shell);root.dataset.step='done';root.hidden=false;toolFrame('about:blank');frame.hidden=$('#open-tab').hidden=true;$('#tool-title').hidden=false;window.scrollTo(0,0)
+}
+/* The way out after every result. */
+function doneRow(again){const row=el('div','done-row');row.append(button('Done',()=>show('home'),'primary'),button('Use this tool again',again,'secondary'));return row}
+function showKept(paths){
+ const kept=paths.map(p=>state.files.find(f=>f.path===p)).filter(Boolean),rows=[];if(!kept.length)return;
+ for(const f of kept){const large=kept.length===1,row=el('div','native-file-row'+(large?' large':'')),info=el('div','native-file-info'),tile=button('',()=>openPreview(f),'result-thumb'),next=actionCircles(f);tile.setAttribute('aria-label','Preview '+f.name);tile.append(icon('file'));fileBlob(f).then(b=>fillThumb(tile,b,f.name,'',large?[300,phone.matches?Math.max(200,Math.min(420,innerHeight-420)):460]:undefined)).catch(()=>{});info.append(nameLine(f.name),el('small','muted',size(f.size)));next.classList.add('next-steps');row.append(tile,info,next);rows.push(row)}
+ finished(kept.length===1?'Saved in Folio':kept.length+' files are saved in Folio',()=>rows)
+}
+/* Shared or downloaded: the result is with the person, so nothing asks about it any more. It can still be saved in Folio. */
+function showTaken(text){if(editModes.some(m=>m[0]===active))return;const list=outputs;clearOutputs();finished(text,()=>list.map(o=>resultRow(o,folder,'',null,list.length===1)))}
 /* Nothing was downloaded, so leaving a tool with a finished result must not lose it silently. */
 function leaveOutputs(){
  if(!outputs.length)return;const list=outputs;clearOutputs();const d=el('dialog','share-dialog'),row=el('div','buttons'),label=list.length===1?list[0].name:list.length+' files';d.setAttribute('aria-label','Unsaved result');d.addEventListener('cancel',e=>e.preventDefault());
  const keep=button('Save in Folio',async()=>{keep.disabled=true;try{await keepOutputs(list);d.close()}catch(e){keep.disabled=false;toast(e.message)}},'primary');row.append(keep,button('Discard',()=>d.close(),'secondary'));d.append(el('h2','','Keep the result?'),el('p','muted',label+' is not saved yet.'.replace('is',list.length===1?'is':'are')),row);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()
 }
 window.addEventListener('beforeunload',e=>{if(outputs.length)e.preventDefault()});
-$('#save-output').onclick=async()=>{const b=$('#save-output');if(!outputs.length||b.disabled)return;b.disabled=true;b.textContent='Saving…';try{await keepOutputs([...outputs])}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Save in Folio'}};
+$('#save-output').onclick=async()=>{const b=$('#save-output');if(!outputs.length||b.disabled)return;b.disabled=true;b.textContent='Saving…';try{showKept(await keepOutputs([...outputs],!editModes.some(m=>m[0]===active)))}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='Save in Folio'}};
 $('#preview-output').onclick=()=>{const o=outputs[0];if(o)previewUnsaved(o.blob,o.name,[['Save in Folio',e=>{e.currentTarget.disabled=true;$('#save-output').click()},'primary'],['Download',()=>downloadBlob(o.blob,o.name),'secondary'],['Share',()=>shareDocument(o.blob,o.name),'secondary']])};
-$('#share-output').onclick=()=>{const o=outputs[0];if(o)shareDocument(o.blob,o.name)};
-$('#download-output').onclick=async()=>{for(const o of [...outputs]){downloadBlob(o.blob,o.name);await new Promise(r=>setTimeout(r,400))}};
+$('#share-output').onclick=()=>{const o=outputs[0];if(o)shareDocument(o.blob,o.name,'',()=>showTaken('Shared'))};
+$('#download-output').onclick=async()=>{for(const o of [...outputs]){downloadBlob(o.blob,o.name);await new Promise(r=>setTimeout(r,400))}if(outputs.length)showTaken('Downloaded')};
 $('#dismiss-output').onclick=clearOutputs;
 $('#back').onclick=()=>leaveTool();$('#open-tab').onclick=()=>window.open(framePage,'_blank','noopener');
 function matches(s){return s.toLowerCase().includes(filter.toLowerCase())}
@@ -190,7 +220,8 @@ function render(){noteDepth();if(trashMode&&current==='library'&&!filter){showTr
  if(current==='share'){drawShareHome();return}
  if(current==='send'){drawSend();return}
  if(current==='connect'){drawPwaDevice();return}
- if(current==='account'){drawAccount();content.append(deviceSettings());return}
+ if(current==='account'){drawAccount();const settings=deviceSettings();content.append(settings);reportsEntry(settings);return}
+ if(current==='reports'){drawReports();return}
  if(current==='office-edit'){drawOfficeEditPicker();return}
  if(PHOTO_TOOLS[current]){drawPhotoPicker(PHOTO_TOOLS[current]);return}
  if(current==='office'){drawOfficeConverter();return}

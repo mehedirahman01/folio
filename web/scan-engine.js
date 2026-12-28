@@ -39,11 +39,25 @@ function strongLines({gx,gy,mag},w,h,count){
   const t=Math.floor(at/S),r=at%S-R;lines.push([cos[t],sin[t],r]);for(let k=-5;k<=5;k++)for(let j=-6;j<=6;j++){const q=r+R+j;if(q>=0&&q<S)smooth[((t+k+T)%T)*S+q]=0}}
  return lines
 }
+/* The edge of a hard shadow looks like the edge of a page. The difference: a shadow darkens all colours about alike,
+   and the writing goes on behind it. This tells for a side, 0 to 1, how much it looks like that. */
+function shadowTest({w,h,data}){
+ const paper=[],ink=new Float32Array(w*h);for(let c=0;c<3;c++){const a=new Float32Array(w*h);for(let i=0;i<a.length;i++)a[i]=data[i*4+c];const p=spread(spread(a,w,h,5,1),w,h,5,-1);paper.push(p);for(let i=0;i<a.length;i++)ink[i]+=(p[i]-a[i])/Math.max(p[i],12)/3}
+ const sum=new Float64Array((w+1)*(h+1));for(let y=0;y<h;y++){let row=0;for(let x=0;x<w;x++){row+=ink[y*w+x]>.22?1:0;sum[(y+1)*(w+1)+x+1]=sum[y*(w+1)+x+1]+row}}
+ const written=(x,y,r=6)=>{const l=x-r,t=y-r,R=x+r+1,B=y+r+1;return (sum[B*(w+1)+R]-sum[t*(w+1)+R]-sum[B*(w+1)+l]+sum[t*(w+1)+l])/((R-l)*(B-t))};
+ /* Between two pages of a book the paper gets dark only towards the fold and is bright again on both sides. */
+ const fold=(line,a,b)=>{let hits=0,n=0;const light=(x,y)=>{const i=y*w+x;return paper[0][i]+paper[1][i]+paper[2][i]},raw=(x,y)=>{const i=(y*w+x)*4;return data[i]+data[i+1]+data[i+2]};for(let k=1;k<24;k++){const x=a[0]+(b[0]-a[0])*k/24,y=a[1]+(b[1]-a[1])*k/24,v=[-6,1,2,3,20].map(o=>[Math.round(x+line[0]*o),Math.round(y+line[1]*o)]);if(v.some(([u,z])=>u<0||z<0||u>=w||z>=h))continue;
+   n++;const out=light(...v[0]),far=light(...v[4]),dark=Math.min(...v.slice(1,4).map(z=>raw(...z)));if(dark<out*.9&&dark<far*.9&&far>out*.7&&far<out*1.4)hits++}return n<8?0:hits/n};
+ const shadow=(line,a,b)=>{let inside=0,outside=0,n=0,even=0;for(let k=1;k<24;k++){const x=a[0]+(b[0]-a[0])*k/24,y=a[1]+(b[1]-a[1])*k/24,at=o=>[Math.round(x+line[0]*o),Math.round(y+line[1]*o)],p=at(13),q=at(-13);if([p,q].some(([u,v])=>u<6||v<6||u>w-7||v>h-7))continue;
+   n++;inside+=written(...p);outside+=written(...q);const [u,v]=[at(5),at(-5)].map(z=>z[1]*w+z[0]),r=paper.map(c=>c[v]/Math.max(1,c[u])),low=Math.min(...r),top=Math.max(...r);if(low>.1&&top<1.05&&top/low<1.35)even++}
+  if(n<6)return 0;return Math.min(1,Math.max(0,Math.min(inside,outside)/n-.04)/.05)*Math.min(1,Math.max(0,even/n-.3)/.3)};
+ return {fold,shadow}
+}
 function sideSupport(g,w,h,line,a,b,reach=2){
- if(line.frame)return .3;const n=36;let sum=0,seen=0;
+ if(line.frame)return .3;const n=36,face=line.fold?-1:1;let sum=0,seen=0;
  for(let k=1;k<n;k++){const x=a[0]+(b[0]-a[0])*k/n,y=a[1]+(b[1]-a[1])*k/n;if(x<3||y<3||x>w-4||y>h-4)continue;seen++;
-  let best=0;for(let o=-reach;o<=reach;o++){const i=Math.round(y+line[1]*o)*w+Math.round(x+line[0]*o),v=g.gx[i]*line[0]+g.gy[i]*line[1];if(v>best)best=v}sum+=Math.min(1,best/18)}
- return seen<n*.25?.3:sum/seen*(.55+.45*seen/(n-1))
+  let best=0;for(let o=-reach;o<=reach;o++){const i=Math.round(y+line[1]*o)*w+Math.round(x+line[0]*o),v=(g.gx[i]*line[0]+g.gy[i]*line[1])*face;if(v>best)best=v}sum+=Math.min(1,best/18)}
+ if(seen<n*.25)return .3;const s=sum/seen*(.55+.45*seen/(n-1));if(!g.look)return s;const crease=s<.7||line.fold?Math.min(1,g.look.fold(line,a,b)*1.3):0;return line.fold?Math.max(s*crease,.7*crease):Math.max(.7*crease,s<.3?s:s*(1-.75*g.look.shadow(line,a,b)))
 }
 function refineQuad(image,q,lines){
  const g=gradients(image,0),{w,h}=image,reach=Math.max(4,Math.round(Math.max(w,h)/110)),fitted=[];
@@ -71,7 +85,9 @@ async function pageHints(source){
 async function findPage(source){let hints=[];try{hints=await pageHints(source)}catch(e){console.warn('Page finder unavailable:',e.message)}return detectPage(source,true,hints)}
 /* Finds the page. `sure` is false when the outline is too weak to trust; the full photo is returned then. */
 function detectPage(source,refine=true,hints=[]){
- const small=shrunk(source,320),{w,h}=small,g=gradients(small,5),lines=strongLines(g,w,h,16);
+ const small=shrunk(source,320),{w,h}=small,g=gradients(small,5),lines=strongLines(g,w,h,16);g.look=shadowTest(small);
+ // Between two pages of a book the paper gets dark towards the fold. There the edge that shows best belongs to the other page.
+ for(const l of lines.slice(0,8)){const f=[-l[0],-l[1],-l[2]];f.fold=true;lines.push(f)}
  for(const f of [[1,0,0],[-1,0,1-w],[0,1,0],[0,-1,1-h]]){f.frame=true;lines.push(f)}
  for(const q of hints)q.forEach((a,i)=>{const b=q[(i+1)%4],dx=(b[0]-a[0])*(w-1),dy=(b[1]-a[1])*(h-1),n=Math.hypot(dx,dy)||1,l=[-dy/n,dx/n];l.push(l[0]*a[0]*(w-1)+l[1]*a[1]*(h-1));const hug=v=>v<.03?1:v>.97?2:0;if((hug(a[0])&&hug(a[0])===hug(b[0]))||(hug(a[1])&&hug(a[1])===hug(b[1])))return;lines.push(l)}); // the photo's own border is already listed
  // How well a candidate fits the network's best matching answer, corner by corner.
@@ -80,7 +96,7 @@ function detectPage(source,refine=true,hints=[]){
  const agreement=q=>Math.max(0,...hints.map((t,k)=>trust[k]*q.reduce((sum,p,i)=>sum+Math.exp(-Math.pow(Math.hypot(p[0]-t[i][0],p[1]-t[i][1])/.1,2)),0)/4));
  const angle=l=>Math.atan2(l[1],l[0]),sorted=lines.map(l=>[angle(l),l]).sort((a,b)=>a[0]-b[0]),n=sorted.length,turn=(a,b)=>{let d=b-a;if(d<0)d+=2*Math.PI;return d},ok=d=>d>.85&&d<2.3;let best=null;
  for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){if(!ok(turn(sorted[a][0],sorted[b][0])))continue;for(let c=b+1;c<n;c++){if(!ok(turn(sorted[b][0],sorted[c][0])))continue;for(let d=c+1;d<n;d++){
-  if(!ok(turn(sorted[c][0],sorted[d][0]))||!ok(turn(sorted[d][0],sorted[a][0])))continue;const L=[sorted[a][1],sorted[b][1],sorted[c][1],sorted[d][1]];if(L.filter(x=>x.frame).length>2)continue;
+  if(!ok(turn(sorted[c][0],sorted[d][0]))||!ok(turn(sorted[d][0],sorted[a][0])))continue;const L=[sorted[a][1],sorted[b][1],sorted[c][1],sorted[d][1]];if(L.filter(x=>x.frame).length>2||L.filter(x=>x.fold).length>1)continue;
   // Side i runs from corner i to corner i+1; corner i is where side i-1 meets side i.
   const P=L.map((l,i)=>crossLines(L[(i+3)%4],l));if(P.some(p=>!p||p[0]<-w*.06||p[1]<-h*.06||p[0]>w*1.06||p[1]>h*1.06))continue;
   const q=P.map(p=>[p[0]/(w-1),p[1]/(h-1)]);if(!validQuad(q))continue;const area=quadArea(q);if(area<.07)continue;
@@ -114,6 +130,44 @@ function warpPage(source,q,side=3000){
  for(let y=0;y<h;y++){const v=trim+y/(h-1)*(1-2*trim);for(let x=0;x<w;x++){const u=trim+x/(w-1)*(1-2*trim),d=a[6]*u+a[7]*v+1,px=Math.max(0,Math.min(sw-1.001,(a[0]*u+a[1]*v+a[2])/d)),py=Math.max(0,Math.min(sh-1.001,(a[3]*u+a[4]*v+a[5])/d)),x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,s=(y0*sw+x0)*4,b=s+sw*4,i=(y*w+x)*4,k0=(1-fx)*(1-fy),k1=fx*(1-fy),k2=(1-fx)*fy,k3=fx*fy;
   t[i]=data[s]*k0+data[s+4]*k1+data[b]*k2+data[b+4]*k3;t[i+1]=data[s+1]*k0+data[s+5]*k1+data[b+1]*k2+data[b+5]*k3;t[i+2]=data[s+2]*k0+data[s+6]*k1+data[b+2]*k2+data[b+6]*k3;t[i+3]=255}}
  c.putImageData(result,0,0);return out
+}
+/* A page that is not flat, such as one in an open book, stays wavy when only its corners are pulled straight. The lines of
+   writing show how the paper bends: their slope is measured in many places, a smooth surface is laid through it, and the page
+   is evened out along it. Without enough writing, or when the page is flat already, nothing is changed. */
+function pageSlopes(canvas){
+ const small=shrunk(canvas,1000),{w,h,data}=small,a=new Float32Array(w*h),found=[];for(let i=0;i<a.length;i++)a[i]=.3*data[i*4]+.59*data[i*4+1]+.11*data[i*4+2];
+ const paper=spread(spread(a,w,h,9,1),w,h,9,-1),ink=new Float32Array(w*h);for(let i=0;i<a.length;i++){const v=(paper[i]-a[i])/Math.max(20,paper[i]);ink[i]=v>.14?Math.min(v,.5):0}
+ const cw=Math.round(w/5),ch=Math.round(h/9),T=26;
+ for(let row=0;row<17;row++)for(let col=0;col<13;col++){
+  const x0=Math.round((w-cw)*col/12),y0=Math.round((h-ch)*row/16),pts=[];let left=cw,right=0;for(let y=y0;y<y0+ch;y+=1)for(let x=x0;x<x0+cw;x+=2){const v=ink[y*w+x];if(v){pts.push(x-x0-cw/2,y-y0,v);if(x-x0<left)left=x-x0;if(x-x0>right)right=x-x0}}
+  if(pts.length<3*cw*ch*.012||pts.length>3*cw*ch*.2||right-left<cw*.55)continue;const score=[];
+  for(let t=-T;t<=T;t++){const k=t/100,p=new Float32Array(ch+cw);for(let i=0;i<pts.length;i+=3)p[Math.round(pts[i+1]-k*pts[i]+cw/2)]+=pts[i+2];let s=0;for(let i=1;i<p.length;i++)s+=(p[i]-p[i-1])**2;score.push(s)}
+  let at=0;score.forEach((s,i)=>{if(s>score[at])at=i});if(at<2||at>2*T-2)continue;const mid=[...score].sort((m,n)=>m-n)[T],[l,c,r]=[score[at-1],score[at],score[at+1]],sure=c/mid-1;if(sure<.35)continue;
+  found.push([(x0+cw/2)/w,(y0+ch/2)/h,(at-T+(l-r)/(2*(l-2*c+r)||1))/100,Math.min(2,sure)])
+ }
+ return found.map(f=>[f[0],f[1],f[2]*w/h,f[3]]) // slope as part of the height for the whole width
+}
+function bendOf(found){
+ if(found.length<18)return null;const cols=new Set(found.map(f=>Math.round(f[0]*12)));if(cols.size<6)return null;
+ const terms=(x,y)=>{const u=2*x-1,v=2*y-1,p=[1,u,1.5*u*u-.5,2.5*u**3-1.5*u];return [...p,...p.map(q=>q*v)]},N=8;let trust=found.map(f=>f[3]),k=null;
+ for(let round=0;round<8;round++){const A=Array.from({length:N},(_,i)=>{const r=new Array(N+1).fill(0);r[i]=[.02,.3,.5,1.2,.6,1,2,3][i];return r});found.forEach(([x,y,s],n)=>{const t=terms(x,y);for(let i=0;i<N;i++){for(let j=0;j<N;j++)A[i][j]+=trust[n]*t[i]*t[j];A[i][N]+=trust[n]*t[i]*s}});k=solve8(A);
+  const off=found.map(([x,y,s])=>Math.abs(terms(x,y).reduce((z,t,i)=>z+t*k[i],0)-s)),limit=Math.max(.012,[...off].sort((a,b)=>a-b)[off.length>>1]*2);trust=found.map((f,n)=>f[3]/(1+(off[n]/limit)**4))}
+ const slope=(x,y)=>terms(Math.max(0,Math.min(1,x)),Math.max(0,Math.min(1,y))).reduce((z,t,i)=>z+t*k[i],0),good=found.filter(([x,y,s])=>Math.abs(slope(x,y)-s)<.02).length;
+ return good<found.length*.5||good<14?null:slope
+}
+const pageBend=canvas=>{const slope=bendOf(pageSlopes(canvas));return slope&&bendPaths(slope).most>=.006?slope:null};
+function bendPaths(slope){
+ const G=48,half=G/2,path=y=>{const p=new Float32Array(G+1);p[half]=y;for(const d of [1,-1])for(let i=half,v=y;d>0?i<G:i>0;i+=d){const m=v+d*slope(i/G,v)/G/2;v+=d*slope((i+d/2)/G,m)/G;p[i+d]=v}return p};
+ return {G,path,most:Math.max(...[.1,.5,.9].map(y=>{const p=path(y);return Math.max(...p)-Math.min(...p)}))}
+}
+function evenPage(canvas,slope){
+ if(!slope)return canvas;const {G,path}=bendPaths(slope);
+ // The new page is as tall as it takes to keep every corner of the old one.
+ let top=0,bottom=1;while(top>-.15&&Math.max(...path(top))>.001)top-=.004;while(bottom<1.15&&Math.min(...path(bottom))<.999)bottom+=.004;
+ const w=canvas.width,h=canvas.height,H=Math.round(h*(bottom-top)),x=canvas.getContext('2d',{willReadFrequently:true}),data=x.getImageData(0,0,w,h).data,out=document.createElement('canvas');out.width=w;out.height=H;const c=out.getContext('2d',{willReadFrequently:true}),image=c.createImageData(w,H),t=image.data,R=64,paths=Array.from({length:R+1},(_,i)=>path(top+(bottom-top)*i/R)),inset=Math.round(h*.004);
+ for(let v=0;v<H;v++){const r=Math.min(R-1e-6,v/(H-1)*R),r0=r|0,fr=r-r0,p=paths[r0],q=paths[r0+1];
+  for(let u=0;u<w;u++){const g=Math.min(G-1e-6,u/(w-1)*G),g0=g|0,fg=g-g0,y=((p[g0]*(1-fg)+p[g0+1]*fg)*(1-fr)+(q[g0]*(1-fg)+q[g0+1]*fg)*fr)*(h-1),yy=y<0?inset:y>h-1?h-1-inset:y,y0=Math.min(h-2,yy|0),fy=yy-y0,a=(y0*w+u)*4,b=a+w*4,i=(v*w+u)*4;t[i]=data[a]*(1-fy)+data[b]*fy;t[i+1]=data[a+1]*(1-fy)+data[b+1]*fy;t[i+2]=data[a+2]*(1-fy)+data[b+2]*fy;t[i+3]=255}}
+ c.putImageData(image,0,0);canvas.width=canvas.height=1;return out
 }
 const SCAN_FILTERS=[['auto','Auto'],['bw','Black & white'],['gray','Grayscale'],['none','Original']];
 /* Estimates how the paper itself is lit, then divides that out: shadows and colour casts go, ink stays. */

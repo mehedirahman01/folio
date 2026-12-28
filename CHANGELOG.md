@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.18
+
+Change text now works in scans and other PDFs whose pages are only pictures.
+
+- Folio says when a page is a picture, reads it on the device, and a tap on a line opens it. The new words take the place, size, colour and kind of letters of the old ones. The rest of the page stays as it was.
+- Font, size, bold and colour can be changed, and a line can be put back. The result is a new file next to the original.
+- It works best with clear, printed pages. The fonts are similar, not the same. Handwriting is not read.
+- Scanner: the edge of a hard shadow is no longer taken for the edge of the page, and one page of an open book is found up to the fold.
+- Scanner: lines that bend or run downhill because the page isn't flat become straight. "Straighten the lines" switches this off for a page.
+- Pages, panels and steps move smoothly: going on slides the next page in, going back slides it away, panels slide down when they close. "Reduce motion" on the device switches this off.
+- iPhone: when swiping back, the page follows the finger and the one before lies under it.
+- Reports and ideas that people send can be read and sorted inside Folio by the person who runs it, on a page only that account gets. The privacy page says so.
+- The Workflow builder keeps the text as well in Greyscale, Invert Colors, Adjust Colors and Scanner Effect.
+
+## 1.17.4
+
+Greyscale, inverted colours, text colour, adjusted colours and the scanner look no longer take the text out of a PDF.
+
+- Before, these tools turned every page into a picture: nothing could be searched, copied or edited any more. Greyscale also doubled the page size.
+- Greyscale, inverted colours and text colour keep the letters sharp and the file small.
+- Adjusted colours and the scanner look still draw a picture, with the original text under it, so search and copy work.
+- Filled in fields and stamps become a fixed part of the page. Links still work.
+- After saving, sharing or downloading a result, Folio shows it with what can be done next, "Done" for the home screen and "Use this tool again". Before, an empty tool page was left.
+- Choosing a file opens the tool in one calm movement: the file stays in sight until the tool is ready.
+- Several results at once stay in their order.
+
 ## 1.17.3
 
 Swiping back on an iPhone and the back button on Android go one step back inside Folio.

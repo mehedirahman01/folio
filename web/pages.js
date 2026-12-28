@@ -109,9 +109,9 @@ function drawFiles(){
  pageTitle('Files',roundButton('more','View and folders',filesSheet),addButton());content.append(syncLine());pageFind('Search your files',(list,q)=>{
   const found=q?state.files.filter(f=>f.path.toLowerCase().includes(q.toLowerCase())):state.files.filter(f=>(!folder||f.path.startsWith(folder+'/'))&&(!onlyFavorites||favs.has(f.path)));
   if(!q){const chips=el('div','chips'),chip=(label,on,run)=>{const b=button(label,run,'chip');b.setAttribute('aria-pressed',String(on));chips.append(b)};
-   if(folder)chip('↑ '+(folder.split('/').slice(0,-1).pop()||'All files'),false,()=>{folder=folder.split('/').slice(0,-1).join('/');render()});
+   if(folder)chip('↑ '+(folder.split('/').slice(0,-1).pop()||'All files'),false,()=>{pageLeaves();folder=folder.split('/').slice(0,-1).join('/');render();animateView(content)});
    chip(folder?folder.split('/').pop():'All',!onlyFavorites,()=>{onlyFavorites=false;render()});if(favs.size||onlyFavorites)chip('Favorites',onlyFavorites,()=>{onlyFavorites=!onlyFavorites;render()});
-   for(const f of state.folders.filter(f=>folder?f.startsWith(folder+'/')&&!f.slice(folder.length+1).includes('/'):!f.includes('/')))chip('▤ '+f.split('/').pop(),false,()=>{folder=f;render()});if(chips.childElementCount>1)list.append(chips)}
+   for(const f of state.folders.filter(f=>folder?f.startsWith(folder+'/')&&!f.slice(folder.length+1).includes('/'):!f.includes('/')))chip('▤ '+f.split('/').pop(),false,()=>{pageLeaves();folder=f;render();animateView(content)});if(chips.childElementCount>1)list.append(chips)}
   if(sortBy==='name')found.sort((a,b)=>a.name.localeCompare(b.name));if(sortBy==='size')found.sort((a,b)=>b.size-a.size);
   if(q&&!found.length){list.append(el('p','muted centre','No file with that name.'));return}
   fileList(found,list)

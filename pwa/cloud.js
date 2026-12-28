@@ -160,6 +160,14 @@ async function browserConnected(d){
  if(a==='sync-disable'){cloudEnabled=false;await saveSyncChoice();await rememberSync(false);return cloudStatus()}
  if(a==='feedback'){const report={kind:d.kind,message:d.message,details:d.details,shots:d.shots||[]};if(navigator.onLine)try{return await sendReport(report)}catch(e){if(e.status)throw e}
   const queue=await getMeta('reports')||[];if(queue.length>=10)throw Error('Ten reports are already waiting for the internet.');await saveMeta('reports',[...queue,report]);return {waiting:true}}
+ /* The Reports page. The database decides who gets an answer. */
+ if(a==='reports-new')return {fresh:cloudSession&&navigator.onLine?await rpc('folio_reports_new',{}):null};
+ if(a==='reports')return {list:await rpc('folio_reports',{before_id:d.before||null})};
+ if(a==='report-shots')return {shots:await rpc('folio_report_shots',{report_id:d.id})||[]};
+ if(a==='report-mark')return rpc('folio_report_mark',{report_id:d.id,new_status:d.status,new_note:d.note||''});
+ if(a==='report-add')return rpc('folio_report_add',{kind:d.kind,message:d.message});
+ if(a==='report-delete')return rpc('folio_report_delete',{report_id:d.id,only_shots:!!d.shots});
+ if(a==='reports-flood')return {gone:await rpc('folio_reports_flood',{})};
  if(a==='sync-now')return browserSync();
  if(a==='sync-answer')return answerSync(d);
  if(a==='sync-place')return d.folder?setFolderPlace(d.folder,d.place):setPlace(d.path,d.place);

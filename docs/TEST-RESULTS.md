@@ -2,6 +2,32 @@
 
 Newest version first.
 
+## Added in v1.18, changing text in pictures
+
+| Test | What was tried | Result |
+|---|---|---|
+| `picture_text_test.py edit`, Chromium | A made-up bill as a picture: white page on a computer, tinted page on a phone of 360 px, a page turned by 90 degrees, a photo with shadow, grain and blur. Three lines changed in each; the result is read again: new words there, old words gone, the rest of the page the same | Pass |
+| `picture_text_test.py stay` | Leaving with changes asks; a line put back; Bangla letters; a PDF with real text opens as before | Pass |
+| Page edges, 100 made-up photos that were not used while building (75 with a hard shadow, about 30 with an open book, five kinds of desk) | All four corners within 2 % of the photo: 90 of 100, before 57. All 25 without a shadow. The misses are mostly open books with a shadow | Measured |
+| One real photo of a workbook page with a hard shadow (rebuilt from a screenshot, not in the repository) | Edges right, before they followed the shadow; its lines that ran downhill become straight | Pass |
+| `launch_test.py scan` | Hard shadow on a dark and a light desk, an open book, bent lines, straight lines left alone (added in 1.18) | Pass |
+| `launch_test.py swipe`, Chromium with an iPhone's name and touch | The page follows the finger, a short swipe changes nothing, a full one goes back once, also from an open file; an unsaved result asks; a tap at the edge presses the button there; nothing is left over (added in 1.18) | Pass |
+| `launch_test.py reports` and `tests/db/run.sh` | Another account gets no entry and no reports, in the page and in the database; text from strangers stays text; mark, note, filter, search, delete after a question; nothing kept on the device (added in 1.18) | Pass, with stand-ins; not on the live database |
+
+Not tried: an iPhone, real scans and photos by a person, long documents, handwriting.
+
+## Added in v1.17.4, colour tools keep the text
+
+| Test | What was tried | Result |
+|---|---|---|
+| `keep_text_test.py`, Chromium | All five tools with a made-up PDF: four directions, text in five kinds of colour, a picture, a repeated piece, a filled in field, a link. Text, links, size and direction stay; greyscale and inverted match the colours calculated from the original | Pass |
+| `keep_text_test.py workflow`, the four colour steps of the Workflow builder alone and one after the other | Text, page size and direction stay (added in 1.18) | Pass |
+| The same, a scan for Text colour | Is coloured as a picture | Pass |
+| `launch_test.py results`, Chromium as a phone | Choosing a file from Folio shows the file until the tool is ready, never an empty page; after saving and after downloading the result stays with next steps; Done leads to the home screen; an unsaved result still asks; three results at once keep their order (they were swapped in some runs before) | Pass |
+| Results of greyscale, inverted, text and adjusted colours drawn by a second program (Poppler), two pages each, looked at by eye | Same picture | Pass |
+
+Not tried: how an iPhone, Acrobat or a printer shows greyscale and inverted pages.
+
 ## Added in v1.17.3, swiping back
 
 | Test | What was tried | Result |

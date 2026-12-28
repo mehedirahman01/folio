@@ -90,6 +90,11 @@ patch_asset('edit-pdf-[!t]*.js',('let r=await _.getPlugin(`export`).provides().s
 # The page editor follows Folio's light or dark setting and accent colour.
 patch_asset('viewer-theme-*.js',('var e={light:','var e={preference:document.documentElement.classList.contains(`folio-light`)?`light`:`dark`,light:'),('primary:`#6366f1`,primaryHover:`#4f46e5`,primaryActive:`#4338ca`,primaryLight:`#38395c`','primary:`#7a72e8`,primaryHover:`#6a62d8`,primaryActive:`#5850cb`,primaryLight:`#38395c`'),('primary:`#6366f1`','primary:`#5850cb`'),('primaryHover:`#4f46e5`','primaryHover:`#4a43b0`'),('app:`#222222`','app:`#141416`'),('`#2a2a2a`','`#1b1b1f`'),('`#383838`','`#26262c`'),('`#444444`','`#303037`'))
 patch_asset('libreoffice-loader-*.js',('browserWorkerJs:`${this.basePath}browser.worker.global.js`','browserWorkerJs:`/workspace/office-worker.js`'))
+# Four steps of the Workflow builder turn pages into pictures. They keep the text the same way as the tools do.
+def text_step(tool,var,ending):return (f'document:t,bytes:new Uint8Array({var}),filename:e.filename.replace(/\\.pdf$/i,`{ending}.pdf`)',f'...await folioText(`{tool}`,e.bytes,{var}),filename:e.filename.replace(/\\.pdf$/i,`{ending}.pdf`)')
+patch_asset('pdf-workflow-*.js',*[text_step(*x) for x in [('pdf-to-greyscale','r','_greyscale'),('invert-colors','r','_inverted'),('adjust-colors','i','_adjusted'),('scanner-effect','a','_scanned')]],('({data:e.bytes})','({data:e.bytes.slice()})')) # pdf.js takes the bytes away from the step before.
+f,=(out/'assets').glob('pdf-workflow-*.js')
+f.write_text(f.read_text(encoding='utf-8')+'\nasync function folioText(e,t,n){try{const r=await(await import(`/workspace/keep-text.js`)).keepText(e,new Blob([t]),new Blob([n]));if(!r)throw Error(`Other pages`);n=await r.arrayBuffer()}catch(e){console.warn(e);window.folioPictures=!0}const r=new Uint8Array(n);return{document:await w(r),bytes:r}}\n',encoding='utf-8')
 patch_asset('markdown-to-pdf-*.js',('BentoPDF Markdown Editor','the Markdown editor'),('BentoPDF','Folio'))
 # Newer versions of three libraries inside BentoPDF 2.8.12, for their security repairs. They come from npm, see vendor/repaired;
 # tests/repaired_test.py attacks them. Remove an entry when BentoPDF itself brings that version or a newer one.

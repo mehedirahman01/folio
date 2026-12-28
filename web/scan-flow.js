@@ -11,13 +11,13 @@ const scanFlow=(()=>{
  const root=document.createElement('div'),MAX=50;root.className='scan-flow';let pages=[],editing=null,cropping=false,busy=false,replacing=null,result=null,taken=false,restored=false,serial=0,working=null,status='';
  const options={paper:'a4',name:'',text:false,filter:localStorage.getItem('folio-scan-filter')||'auto'};
  const defaultName=()=>{const d=new Date();return 'Scan '+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
- const dropMeta=key=>tx(['meta'],'readwrite',t=>reqResult(t.objectStore('meta').delete(key))),recipe=p=>[p.quad,p.rotate,p.filter].join('|');
- const page=({id,name,quad,sure,rotate,filter,file,shot})=>({id,name,quad,sure,rotate,filter,file,shot});
+ const dropMeta=key=>tx(['meta'],'readwrite',t=>reqResult(t.objectStore('meta').delete(key))),recipe=p=>[p.quad,p.rotate,p.wavy?'wavy':'',p.filter].join('|');
+ const page=({id,name,quad,sure,rotate,wavy,filter,file,shot})=>({id,name,quad,sure,rotate,wavy,filter,file,shot});
  let made=null;const steps=()=>made||(made=stepHistory(()=>pages.map(page),list=>{
   pages=list.map(s=>{const old=pages.find(p=>p.id===s.id);if(!old||old.shot!==s.shot)saving=saving.then(async()=>saveMeta('scan-page-'+s.id,await freeze(new Blob([s.file],{type:s.file.type})))).catch(()=>{});return Object.assign(old||{},s,{thumbKey:old&&old.shot===s.shot?old.thumbKey:null})});
   working=null;if(!pages.includes(editing))editing=null;cropping=false;result=null;saveDraft();render()}),made.box.lastChild.remove(),made);
  let saving=Promise.resolve();
- const saveDraft=(done=false)=>{taken=done;steps().note();const draft={at:Date.now(),taken,options:{...options},pages:pages.map(({id,name,quad,sure,rotate,filter})=>({id,name,quad,sure,rotate,filter}))};saving=saving.then(()=>pages.length||draft.pages.length?saveMeta('scan-draft',draft):dropMeta('scan-draft')).catch(()=>{})};
+ const saveDraft=(done=false)=>{taken=done;steps().note();const draft={at:Date.now(),taken,options:{...options},pages:pages.map(({id,name,quad,sure,rotate,wavy,filter})=>({id,name,quad,sure,rotate,wavy,filter}))};saving=saving.then(()=>pages.length||draft.pages.length?saveMeta('scan-draft',draft):dropMeta('scan-draft')).catch(()=>{})};
  async function restore(){
   /* A scan whose PDF was downloaded or shared is finished: coming back starts a new one. */
   if(taken&&!busy){clear();result=null;status='';render()}
@@ -26,7 +26,10 @@ const scanFlow=(()=>{
   if(found.length){pages=[...found,...pages];Object.assign(options,draft.options);steps().start();status='Your unfinished scan is still here.';render()}
  }
  async function open(file){try{return await photoBitmap(file)}catch{throw Error('This browser cannot read '+(file.name||'this photo')+'. Save it as JPEG and try again.')}}
- function build(source,p,side){return applyFilter(turnCanvas(isFullQuad(p.quad)?plain(source,side):warpPage(source,p.quad,side),p.rotate),p.filter)}
+ const cut=(source,p,side)=>turnCanvas(isFullQuad(p.quad)?plain(source,side):warpPage(source,p.quad,side),p.rotate);
+ /* How the page bends is measured once for each choice of corners. A whole photo stays as it was taken. */
+ function bend(source,p){if(isFullQuad(p.quad))return null;const key=[p.shot,p.quad,p.rotate].join('|');if(p.bend?.key!==key)p.bend={key,slope:pageBend(cut(source,p,1200))};return p.bend.slope}
+ function build(source,p,side){const slope=bend(source,p);return applyFilter(evenPage(cut(source,p,side),p.wavy?null:slope),p.filter)}
  function plain(source,side){const scale=Math.min(1,side/Math.max(source.width,source.height)),c=el('canvas');c.width=Math.max(1,Math.round(source.width*scale));c.height=Math.max(1,Math.round(source.height*scale));const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(source,0,0,c.width,c.height);return c}
  /* The page being edited keeps one reduced copy, so filters and corners respond at once. */
  async function load(p){if(working?.id===p.id)return working.canvas;const bitmap=await open(p.file);const canvas=plain(bitmap,1600);bitmap.close();if(editing===p)working={id:p.id,canvas};return canvas}
@@ -38,7 +41,7 @@ const scanFlow=(()=>{
    status='Finding the page…';render();await new Promise(r=>setTimeout(r));
    try{const bitmap=await open(file);let found;try{found=await findPage(bitmap)}finally{bitmap.close()}
     const p=target||{id:crypto.randomUUID(),rotate:0,filter:options.filter};if(target){working=null;p.rotate=0}
-    Object.assign(p,{shot:crypto.randomUUID(),file,name:file.name||'Photo',quad:found.quad,sure:found.sure,thumbKey:null});if(!target)pages.push(p);added=p;
+    Object.assign(p,{shot:crypto.randomUUID(),wavy:false,file,name:file.name||'Photo',quad:found.quad,sure:found.sure,thumbKey:null});if(!target)pages.push(p);added=p;
     try{await saveMeta('scan-page-'+p.id,await freeze(new Blob([file],{type:file.type})))}catch{}
    }catch(e){toast(e.message)}}
   }finally{busy=false;status='';saveDraft()}
@@ -85,12 +88,12 @@ const scanFlow=(()=>{
    const bar=el('div','scan-bar');bar.append(iconButton('search','Find edges',async()=>{if(!source)return;const found=await findPage(source);if(!alive())return;if(found.sure){q=found.quad.map(x=>[...x]);draw()}else toast('No clear page edges found. Drag the corners instead.')}),iconButton('image','Whole photo',()=>{q=fullQuad();draw()}));
    const done=button('Apply',()=>{if(!validQuad(q)){toast('Arrange the corners around the page.');return}p.quad=q;p.sure=true;p.thumbKey=null;cropping=false;result=null;saveDraft();render()},'primary native-run');root.append(bar,done);return
   }
-  const show=async()=>{try{const s=await load(p);if(!alive())return;const out=build(s,p,1300);if(!alive())return;canvas.width=out.width;canvas.height=out.height;canvas.getContext('2d').drawImage(out,0,0);canvas.dataset.ready=recipe(p)}catch(e){toast(e.message)}};canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Scanned page '+(i+1));show();
+  const show=async()=>{try{const s=await load(p);if(!alive())return;const out=build(s,p,1300);if(!alive())return;canvas.width=out.width;canvas.height=out.height;canvas.getContext('2d').drawImage(out,0,0);canvas.dataset.ready=recipe(p);curve.hidden=!p.bend?.slope}catch(e){toast(e.message)}},curve=el('label','scan-curve'),even=el('input');even.type='checkbox';even.checked=!p.wavy;even.onchange=()=>{p.wavy=!even.checked;result=null;saveDraft();render()};curve.append(even,'Straighten the lines');curve.hidden=true;canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Scanned page '+(i+1));show();
   const chips=el('div','scan-filters');chips.setAttribute('role','group');chips.setAttribute('aria-label','Filter');
   for(const [id,label] of SCAN_FILTERS){const b=button('',()=>{p.filter=options.filter=id;localStorage.setItem('folio-scan-filter',id);result=null;saveDraft();chips.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));show()},'scan-filter');b.setAttribute('aria-pressed',p.filter===id);const mini=el('canvas');const dots=screenDots(),W=Math.round(54*dots),H=Math.round(70*dots);mini.width=W;mini.height=H;b.append(mini,el('span','',label));chips.append(b);
    load(p).then(s=>{if(!alive())return;const m=build(s,{...p,filter:id},260),k=Math.max(W/m.width,H/m.height),x=mini.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(m,(W-m.width*k)/2,(H-m.height*k)/2,m.width*k,m.height*k)},()=>{})}
   const bar=el('div','scan-bar');bar.append(iconButton('corners','Corners',()=>{cropping=true;render()}),iconButton('turn','Rotate',()=>{p.rotate=(p.rotate+90)%360;result=null;saveDraft();render()}),iconButton('scan','Retake',()=>{replacing=p;camera()}),iconButton('trash','Delete',()=>{result=null;remove(p)}));
-  root.append(chips,bar);
+  root.append(chips,curve,bar);
   if(pages.length>1){const nav=el('div','scan-nav'),go=(label,by)=>{const b=button(label,()=>{editing=pages[i+by];working=null;render()});b.disabled=!pages[i+by];return b};nav.append(go('← Previous',-1),button('Use this filter on all pages',()=>{pages.forEach(x=>x.filter=p.filter);result=null;saveDraft();toast('Applied to all pages.',true)},'text-button'),go('Next →',1));root.append(nav)}
   const finish=el('div','scan-next');finish.append(button('Add next page',camera,'secondary'),button('Done',()=>{editing=null;working=null;render()},'primary'));root.append(finish);
  }

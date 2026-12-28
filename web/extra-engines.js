@@ -32,7 +32,7 @@ async function textReader(languages,progress){
   const order=['deu','ben','eng'],wanted=[...(languages.length?languages:['eng'])].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
   worker=await createWorker(wanted,1,m=>progress(m.status+' '+Math.round((m.progress||0)*100)+'%'),env);
  }catch(e){ocrBusy=false;throw e}
- return {text:'',async layer(canvas){const {data}=await worker.recognize(canvas,{pdfTextOnly:true},{text:true,pdf:true});this.text=data.text||'';return data.pdf?.length?new Uint8Array(data.pdf):null},async close(){await worker.terminate().catch(()=>{});ocrBusy=false}}
+ return {text:'',async layer(canvas){const {data}=await worker.recognize(canvas,{pdfTextOnly:true},{text:true,pdf:true});this.text=data.text||'';return data.pdf?.length?new Uint8Array(data.pdf):null},async lines(canvas){const {data}=await worker.recognize(canvas,{},{text:true,blocks:true});return (data.blocks||[]).flatMap(b=>b.paragraphs).flatMap(p=>p.lines)},async close(){await worker.terminate().catch(()=>{});ocrBusy=false}}
 }
 async function runOcr(file,options,progress){
  if(!(await extraStatus('ocr')).installed)throw Error('Download the text recognition module first');
