@@ -1,6 +1,6 @@
 """Word, Excel and PowerPoint editing: type, save, reopen, new files and offline use.
 Needs a build made with --office-editor. FOLIO_URL points to it. Usage: office_editor_test.py [word|excel|slides|toolbar|sheetbar|slidebar|keyboard|western|new|offline|early ...]"""
-import base64, io, os, re, sys, zipfile
+import base64, io, os, re, sys, time, zipfile
 from playwright.sync_api import sync_playwright, expect
 URL = os.environ.get('FOLIO_URL', 'http://127.0.0.1:8788').rstrip('/')
 CHROMIUM = os.environ.get('CHROMIUM_PATH')
@@ -85,6 +85,10 @@ class Phone(App):
     def press(self, *keys):
         for key in keys: self.page.keyboard.press(key); self.page.wait_for_timeout(150)
     def ask(self, js): return self.page.evaluate("js=>{const {w,api}=editorInside(document.querySelector('.office-editor iframe'),{docx:'DOCX',xlsx:'XLSX',pptx:'PPTX'}[js[1]]);return new Function('w','api',js[0])(w,api)}", [js, self.kind])
+    def soon(self, js, fits, seconds=20):
+        """The editor moves and lays out its page a moment after it was asked to, later on a busy computer. What must be there in the end stays the same."""
+        end = time.time() + seconds
+        while not fits(self.ask(js)): assert time.time() < end, (js, self.ask(js)); self.page.wait_for_timeout(50)
     def touch(self, x, y, ms=40, then=600):
         self.touches.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]}); self.page.wait_for_timeout(ms); self.touches.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []}); self.page.wait_for_timeout(then)
     def picture(self):
@@ -107,10 +111,10 @@ def reading(pw):
     import docx; d = docx.Document(); d.add_heading('Anfang', 1)
     for n in range(40): d.add_paragraph('Dies ist ein längerer Absatz, der auf dem Telefon umbrochen werden muss. ' * 3)
     d.add_heading('Schluss', 1); d.add_paragraph('Das Ende.'); out = io.BytesIO(); d.save(out); a = Phone(pw, 'a.docx', out.getvalue()); a.fits(); a.shot('reading')
-    count = "return api.WordControl.m_oLogicDocument.Pages[0].Width"; assert a.ask(count) < 110, a.ask(count)
+    count = "return api.WordControl.m_oLogicDocument.Pages[0].Width"; a.soon(count, lambda n: n < 110)
     a.touch(180, 300); a.type('ABC'); expect(a.page.locator('.office-title span')).not_to_have_text('Not saved yet'); assert not a.ask("return api.asc_getCanUndo?.()||false")
-    where = lambda: a.ask('return api.WordControl.m_dScrollY'); assert where() < 50; a.tap('Contents'); a.fits(); a.find('Schluss').tap(); a.page.wait_for_timeout(700); assert where() > 1000, where()
-    a.tap('Search'); a.fits(); a.field('Search', 'Anfang'); expect(a.bar.get_by_text('1 of 1')).to_be_visible(); assert where() < 200; a.tap('Close'); a.tap('How it looks', 'Paper'); a.page.wait_for_timeout(600); assert a.ask(count) > 200; a.shot('paper')
+    where = 'return api.WordControl.m_dScrollY'; assert a.ask(where) < 50; a.tap('Contents'); a.fits(); a.find('Schluss').tap(); a.soon(where, lambda y: y > 1000)
+    a.tap('Search'); a.fits(); a.field('Search', 'Anfang'); expect(a.bar.get_by_text('1 of 1')).to_be_visible(); a.soon(where, lambda y: y < 200); a.tap('Close'); a.tap('How it looks', 'Paper'); a.soon(count, lambda n: n > 200); a.shot('paper')
     a.tap('How it looks', 'Fit to screen'); a.page.wait_for_timeout(600); a.tap('Edit'); a.fits(); a.press('Control+End'); a.type(' Und Schluss.'); out = docx.Document(io.BytesIO(a.result())); assert out.paragraphs[-1].text == 'Das Ende. Und Schluss.' and [p.text for p in out.paragraphs][:-1] == [p.text for p in d.paragraphs][:-1]
     assert (out.sections[0].page_width, out.sections[0].left_margin, len(out.sections)) == (d.sections[0].page_width, d.sections[0].left_margin, 1); a.done()
 def toolbar(pw):
@@ -133,7 +137,7 @@ def insert(pw):
     assert d.paragraphs[0].style.name == 'Heading 1' and d.paragraphs[1].text == 'Wort Wort ohne Ende', [p.text for p in d.paragraphs]; t = d.tables[0]; assert (len(t.rows), len(t.columns)) == (3, 4) and t.cell(0, 0).text == 'Zelle' and 'ffff00' in t._tbl.xml.lower(), t._tbl.xml[:900]
     assert any(r.target_ref == 'https://example.org/a?b=1' for r in d.part.rels.values() if r.is_external) and 'star5' in body and any(n.startswith('word/media/') for n in x.namelist()) and any('PAGE' in x.read(n).decode() for n in x.namelist() if re.match('word/(header|footer)', n)), x.namelist()
     from PIL import Image; assert max(Image.open(io.BytesIO(x.read(next(n for n in x.namelist() if n.startswith('word/media/'))))).size) == 1800
-    a.back(); a.page.evaluate("()=>{openOfficeEditor(state.files[0])}"); a.ready(); a.page.wait_for_timeout(1200); expect(a.find('Edit')).to_be_visible(); assert a.ask("return api.WordControl.m_oLogicDocument.GetAllTables().length") == 1; a.shot('reopened'); a.done()
+    a.back(); a.page.evaluate("()=>{openOfficeEditor(state.files[0])}"); a.ready(); a.page.wait_for_timeout(1200); expect(a.find('Edit')).to_be_visible(); a.soon("return api.WordControl.m_oLogicDocument.GetAllTables().length", lambda n: n == 1); a.shot('reopened'); a.done()
 KEYBOARD = """(()=>{if(window!==top)return;const v=new EventTarget();let h=0;Object.defineProperties(v,{height:{get:()=>innerHeight-h},offsetTop:{get:()=>0},offsetLeft:{get:()=>0},width:{get:()=>innerWidth},scale:{get:()=>1},pageTop:{get:()=>0},pageLeft:{get:()=>0}});
 Object.defineProperty(window,'visualViewport',{value:v,configurable:true});window.keyboard=on=>{h=on?320:0;v.dispatchEvent(new Event('resize'))}})()"""
 def focus(pw):
@@ -150,7 +154,7 @@ def keyboard(pw):
         a = Phone(pw, 'a.' + ext, sample(ext), (393, 760), KEYBOARD); d = a.page.locator('.office-editor'); keys = lambda on: (a.page.evaluate('on=>keyboard(on)', on), a.page.wait_for_timeout(500)); ribbon = a.inner().locator('#toolbar'); bar = a.bar
         end = lambda: (lambda b: b['y'] + b['height'])(bar.bounding_box()); full = lambda: (lambda b: (b['y'], b['height']))(d.bounding_box())
         if ext == 'docx': a.tap('Edit')
-        if ext == 'xlsx': assert a.ask("return w.document.getElementById('area_id').inputMode") == 'none'; a.tap('Edit cell'); assert a.ask("return w.document.getElementById('area_id').inputMode") == 'text'; a.fits()
+        if ext == 'xlsx': assert a.ask("return w.document.getElementById('area_id').inputMode") == 'none'; a.tap('Edit cell'); a.soon("return w.document.getElementById('area_id').inputMode", lambda m: m == 'text'); a.fits()
         elif ext == 'docx': a.touch(190, 330); a.press('Control+End')
         keys(True); assert full() == (0, 760) and abs(end() - 440) < 2, (full(), end()); expect(ribbon).to_be_hidden()
         if ext == 'docx': a.type('Zeile\n' * 30); a.page.wait_for_timeout(600); keys(False); keys(True); c = a.inner().locator('#id_target_cursor').bounding_box(); assert 60 < c['y'] < bar.bounding_box()['y'], c
@@ -164,7 +168,7 @@ def turn(pw):
         a = Phone(pw, 'a.' + ext, sample(ext)); kept = a.page.evaluate("JSON.stringify(localStorage)"); part = lambda: (lambda b: b['height'] / a.page.viewport_size['height'])(a.page.locator('.office-editor iframe').bounding_box())
         assert part() > .66, part(); a.page.set_viewport_size({'width': 740, 'height': 360}); a.page.wait_for_timeout(900); a.fits(); assert part() > .5, part(); a.shot('wide-' + ext)
         if ext == 'docx': a.tap('Edit'); a.fits(); a.tap('Insert'); a.fits(); a.tap('Close')
-        a.page.evaluate("document.documentElement.classList.add('dark')"); a.page.wait_for_timeout(800); assert a.ask("return w.Common.UI.Themes.isDarkTheme()"); a.page.set_viewport_size({'width': 360, 'height': 700}); a.page.wait_for_timeout(900); a.fits(); a.shot('dark-' + ext)
+        a.page.evaluate("document.documentElement.classList.add('dark')"); a.soon("return w.Common.UI.Themes.isDarkTheme()", bool); a.page.wait_for_timeout(800); a.page.set_viewport_size({'width': 360, 'height': 700}); a.page.wait_for_timeout(900); a.fits(); a.shot('dark-' + ext)
         if ext == 'docx': b = a.page.locator('.office-editor iframe').bounding_box(); from PIL import Image; assert max(Image.open(io.BytesIO(a.page.screenshot())).convert('RGB').getpixel((int(b['width'] / 2), int(b['y'] + b['height'] * .8)))) < 110, 'the page stays dark while editing'
         assert a.page.evaluate("['ui-theme-id','ui-theme','content-theme'].map(k=>localStorage.getItem(k)).join()") == a.page.evaluate("s=>{s=JSON.parse(s);return ['ui-theme-id','ui-theme','content-theme'].map(k=>s[k]??null).join()}", kept); a.done()
 def sheetbar(pw):
