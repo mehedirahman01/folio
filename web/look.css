@@ -169,6 +169,8 @@ main>header{background:none;border:0}main>header:before{content:"";position:abso
 }
 @media(min-width:701px){.page-find{max-width:460px}.page-top{margin-bottom:4px}.content:has(#page-find) .chips{margin-inline:0;padding:0}.first-run{padding:30px 0}.deck{margin-inline:0;-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}.pinned{margin:0}body:has(.page-top)  .crumb{visibility:hidden}body:has(#page-find) main>header .search{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.sheet,.under>*,.paper img,.office-preview{animation:none}}
+/* The phone has already moved the page under the finger. */
+.swiped-back #content :is(.under>*,.paper img){animation:none}
 
 /* ---- One pattern for every tool: the page on top, its controls below, the result in the same place ---- */
 [data-step=pick] :is(.native-files,.native-stage,.native-side,.native-page-preview,.scan-editor,.native-results){display:none!important}

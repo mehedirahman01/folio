@@ -2,6 +2,18 @@
 
 Newest version first.
 
+## Added in v1.17.3, swiping back
+
+| Test | What was tried | Result |
+|---|---|---|
+| `launch_test.py back`, Chromium as a phone | Back from a file, two folders, Files, a tool, a tool with a page of its own; an unsaved result and changes in Edit PDF; a panel closed by its button; forward; a list scrolled down stays where it was in every picture drawn after going back (the version before jumped to the top) | Pass |
+| `office_editor_test.py overlap` | Letters typed while an automatic save was held back, then Back or Save: all in the file (the version before lost them) | Pass |
+| `webkit_back_test.py`, WebKitGTK | The same steps in Safari's engine, each begun by a tap | Pass |
+
+All 89 tests, 9 at a time on 4 cores: 82 passed. The other 7 failed while memory had run out; 4 at a time all 7 passed. One had a fixed wait of 1.5 seconds, which is gone.
+
+Jim tried the swipe on an iPhone: it goes back one step, to the same place. Not tried: Android's back button on a real phone.
+
 ## Added in v1.17.2, removing unfinished work
 
 | Test | What was tried | Result |

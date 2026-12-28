@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.17.3
+
+Swiping back on an iPhone and the back button on Android go one step back inside Folio.
+
+- Panels, tools, open files, folders and pages close one after the other. Before, a swipe did nothing, reached an old page or left Folio.
+- An unsaved result and a new document still ask first. Leaving Edit PDF with changes that were not exported asks too, also with the Back button.
+- After going back the page is where it was. Before, a long list could jump to the top.
+- Office editor: what you type while an automatic save is still running is no longer lost when you go back, save or share right after it.
+- Tool pages get Folio's name and look on slow devices as well, where a text of BentoPDF could stay before.
+
 ## 1.17.2
 
 Unfinished work can be removed from the home page.

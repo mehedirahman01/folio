@@ -251,6 +251,17 @@ def broken(pw):
         a.put(name, b'x'); a.page.evaluate("n=>{openOfficeEditor(state.files.find(f=>f.path===n))}", name); expect(a.page.locator('.office-wait')).to_contain_text('is damaged'); assert a.button('Save').is_disabled(); a.page.locator('.office-wait').get_by_role('button', name='Close').click()
     whole = a.page.evaluate("async()=>{const b=await (await localFile('a.pptx')).blob.arrayBuffer();return [officeFileWhole(b,'pptx'),officeFileWhole(b,'docx'),officeFileWhole(b.slice(0,b.byteLength-9),'pptx'),officeFileWhole(new ArrayBuffer(0),'xlsx')]}"); assert whole == [True, False, False, False], whole
     a.done()
+def overlap(pw):
+    """Letters typed while an automatic save is still running are not lost, by Back or by Save."""
+    a = App(pw); a.put('a.docx', sample('docx')); a.page.evaluate("""()=>{window.held=null;window.hold=false;window.addEventListener('message',e=>{
+      if(e.data?.type!=='document:saved'||e.data.again||!hold)return;hold=false;e.stopImmediatePropagation();held=()=>{held=null;window.dispatchEvent(new MessageEvent('message',{source:e.source,origin:e.origin,data:{...e.data,again:true}}))}})}""")
+    for word, leave in (('DANACH', lambda: a.button('Back').click()), ('ZULETZT', lambda: a.button('Save').click())):
+        a.open('a.docx'); a.click(.45, .43); a.page.keyboard.press('Control+End'); a.page.keyboard.type('VORHER '); a.page.wait_for_timeout(600); a.page.evaluate("()=>{hold=true;document.querySelector('.office-editor')._save().catch(()=>{})}"); a.page.wait_for_function('!!held')
+        a.page.keyboard.type(word); a.page.wait_for_timeout(700); leave(); a.page.wait_for_timeout(300); a.page.evaluate('held()')
+        if word == 'ZULETZT': expect(a.page.locator('.office-title span')).to_have_text('Saved', timeout=40000)
+        else: expect(a.page.locator('.office-editor')).to_have_count(0, timeout=40000)
+        assert word in text(a.get('a.docx'), 'word/document.xml')
+    a.back(); a.done()
 def onefile(pw):
     """A file stays one file, with a way back. A new document exists only after a change, and leaving never asks."""
     a = App(pw, phone=True); names = lambda: a.page.evaluate("async()=>{await refresh();return state.files.map(f=>f.path).sort()}"); part = lambda n='a.docx': text(a.get(n), 'word/document.xml'); toast = a.page.locator('#toast'); undo = lambda label: (toast.get_by_role('button', name=label).click(), a.page.wait_for_timeout(700))

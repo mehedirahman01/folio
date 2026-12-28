@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 BASE = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788')
 SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
-PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'opening', 'results', 'unfinished', 'convert', 'choose', 'modes']
+PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'back', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'opening', 'results', 'unfinished', 'convert', 'choose', 'modes']
 def ok(what): print('ok ', what, flush=True)
 def b64(image, fmt='PNG', **kw):
     out = io.BytesIO(); image.save(out, fmt, **kw); return base64.b64encode(out.getvalue()).decode()
@@ -28,9 +28,9 @@ def pages(browser):
     for path in ['/rotate-pdf.html', '/rotate-pdf']:
         page.goto(BASE + path); page.get_by_role('heading', name='Rotate PDF').first.wait_for(timeout=10000)
     ctx.set_offline(False); page.goto(BASE + '/workspace/'); ok('app and advanced pages open offline')
-    names = page.evaluate("async()=>{await caches.open('folio-pack-old-core');await caches.open('folio-shell-old');const r=await navigator.serviceWorker.getRegistration();await r.unregister();return 1}")
+    page.evaluate("async()=>{await caches.open('folio-pack-old-core');await caches.open('folio-shell-old');const r=await navigator.serviceWorker.getRegistration();await r.unregister();return 1}")
     page.goto(BASE + '/workspace/'); page.wait_for_timeout(1500); page.reload()
-    names = page.evaluate('caches.keys()'); assert not [n for n in names if 'old' in n], names
+    page.wait_for_function("caches.keys().then(names=>!names.some(n=>n.includes('old')))", timeout=10000)
     assert page.evaluate("packState('core').then(x=>x.installed)"); ok('an update removes old caches and keeps downloaded engines')
     r = page.request.get(BASE + '/folio-source.zip'); assert r.ok and r.body()[:2] == b'PK'; ok('source download is offered')
     ctx.close()
@@ -141,10 +141,14 @@ def look(browser):
     page.locator('.kinds button').first.click(); page.get_by_role('button', name='Edit Bookmarks').first.click(); page.get_by_text('Which file?').or_(page.get_by_text('Drop a file here')).wait_for(); page.evaluate('()=>{' + BLANK + '}'); page.evaluate("async()=>openTool('bookmark','Edit Bookmarks',[await blank(1,'b.pdf')])"); page.wait_for_function("frame.contentWindow.location.pathname.startsWith('/bookmark')"); ok('More tools opens a tool')
     page.evaluate("frame.contentWindow.location.href='/'"); page.get_by_role('heading', name='More tools', exact=True).wait_for(timeout=10000); ok('leaving a tool returns to the Folio tool list')
     ids = page.evaluate("[...new Set(tools.map(t=>t[0]).filter(x=>!nativeSpecs[x]||x.endsWith('pdf')))].filter(x=>!['share-files','to-pdf','from-pdf','office-edit', 'photo-official', 'photo-edit', 'photo-background', 'photo-resize'].includes(x)&&!TOOL_ALIAS[x])")
-    bad = page.evaluate("""async ids=>{const bad=[];const next=async()=>{for(let id;id=ids.pop();){const f=document.createElement('iframe');f.style.cssText='width:900px;height:700px;position:absolute;left:-9999px';f.src='/'+id+'.html';document.body.append(f);await new Promise(r=>f.onload=r);await new Promise(r=>setTimeout(r,900));
-        const d=f.contentDocument,walk=d.createTreeWalker(d.body,4);if(!d.querySelector('input[type=file],textarea,#app,#rete-container'))bad.push(id+': no tool on the page');
+    # A page may need a moment for its own texts and its style, on a busy machine a long one. What counts is that everything is right in the end, and stays so.
+    bad = page.evaluate("""async ids=>{const all=[];const look=(id,d)=>{const bad=[];
+        const walk=d.createTreeWalker(d.body,4);if(!d.querySelector('input[type=file],textarea,#app,#rete-container'))bad.push(id+': no tool on the page');
         while(walk.nextNode()){const n=walk.currentNode,e=n.parentElement;if(/bento/i.test(n.data)&&!/SCRIPT|STYLE|NOSCRIPT|TEXTAREA/.test(e.tagName)&&e.getClientRects().length)bad.push(id+': '+n.data.trim().slice(0,60))}
-        const box=d.querySelector('#tool-uploader');if(box&&getComputedStyle(box).backgroundColor!==getComputedStyle(document.documentElement).getPropertyValue('--panel').trim().replace('#fff','rgb(255, 255, 255)'))bad.push(id+': colour '+getComputedStyle(box).backgroundColor);f.remove()}};await Promise.all([next(),next(),next(),next()]);return bad}""", ids)
+        const box=d.querySelector('#tool-uploader');if(box&&getComputedStyle(box).backgroundColor!==getComputedStyle(document.documentElement).getPropertyValue('--panel').trim().replace('#fff','rgb(255, 255, 255)'))bad.push(id+': colour '+getComputedStyle(box).backgroundColor);return bad};
+      const pause=ms=>new Promise(r=>setTimeout(r,ms));
+      const next=async()=>{for(let id;id=ids.pop();){const f=document.createElement('iframe');f.style.cssText='width:900px;height:700px;position:absolute;left:-9999px';f.src='/'+id+'.html';document.body.append(f);await new Promise(r=>f.onload=r);await pause(900);
+        let bad=look(id,f.contentDocument);for(const end=Date.now()+20000;bad.length&&Date.now()<end;){await pause(300);bad=look(id,f.contentDocument);if(!bad.length){await pause(900);bad=look(id,f.contentDocument)}}all.push(...bad);f.remove()}};await Promise.all([next(),next(),next(),next()]);return all}""", ids)
     assert not bad, bad; ok('%d tool pages show no upstream branding' % len(ids)); assert page.errors == [], page.errors; ctx.close()
 def photo_of(page_image, corners, size=(1500, 2000), dark=False, shadow=True):
     """A synthetic phone photo: the page lies at an angle on a desk, with a shadow, blur and noise."""
@@ -542,6 +546,27 @@ def links(browser):
     for x in (b, b2): x.get_by_role('button', name='The numbers match').click(); x.get_by_text('Device confirmed').wait_for()
     b.evaluate("show('account')"); b.get_by_text(re.compile('^Confirmed')).wait_for(); assert fits(b); b.locator('.connected-panel', has_text='Your devices').screenshot(path=SHOTS + '/sealed-devices.png'); b.get_by_role('button', name='Remove', exact=True).click(); b.get_by_text('Device removed').wait_for(); b.wait_for_function("[...document.querySelectorAll('.connected-panel')].some(p=>/Your devices/.test(p.innerText)&&!/Remove/.test(p.innerText))"); ok('own devices can be confirmed and removed in Account')
     for x in (a, b, d, e): assert not x.errors, x.errors
+def back(browser):
+    """Swiping back and Android's button: one step at a time inside Folio, through pages, folders, tools and panels, without losing work."""
+    ctx = browser.new_context(viewport={'width': 390, 'height': 800}, has_touch=True, is_mobile=True); p = open_app(ctx); p.evaluate("async()=>{for(const n of ['Work/2026/a.pdf','b.pdf'])await storeFile(n,await blank(2,n.split('/').pop()),true);await refresh()}")
+    layer = lambda n: p.wait_for_function('n=>history.state?.layer===n', arg=n, timeout=8000)
+    where = lambda: p.evaluate("[current,folder,screen.hidden,document.querySelectorAll('dialog[open]').length]"); nav = lambda name: p.locator('.pwa-bottom').get_by_role('button', name=name).tap(); layer(0)
+    nav('Files'); layer(1); p.get_by_role('button', name='▤ Work').tap(); layer(2); p.get_by_role('button', name='▤ 2026').tap(); layer(3); p.locator('#content').get_by_text('a.pdf').first.tap(); p.locator('#document-preview[open]').wait_for(); layer(4)
+    for n, expected in ((3, ['library', 'Work/2026', True, 0]), (2, ['library', 'Work', True, 0]), (1, ['library', '', True, 0]), (0, ['home', '', True, 0])): p.go_back(); layer(n); p.wait_for_timeout(600); assert where() == expected and p.evaluate('history.state.layer') == n, (n, where())
+    ok('back closes the file, then leaves each folder, then returns to Home')
+    nav('Tools'); layer(1); p.evaluate("openTool('compress-pdf','Compress PDF')"); layer(2); p.go_back(); layer(1); assert where() == ['tools', '', True, 0]
+    p.evaluate("openTool('compare-pdfs','Compare PDFs')"); layer(2); p.frame_locator('#tool-frame').locator('input[type=file]').first.wait_for(state='attached', timeout=30000); p.wait_for_timeout(500); p.go_back(); layer(1); p.wait_for_timeout(600); assert where() == ['tools', '', True, 0]; ok('one step leaves a tool, also one with a page of its own')
+    p.get_by_role('button', name='Add files').count(); nav('Home'); p.wait_for_timeout(1200); layer(0); p.evaluate("fileSheet(state.files.find(f=>f.name==='b.pdf'))"); layer(1); p.locator('dialog[open]').get_by_role('button', name='Close').tap(); p.wait_for_timeout(1200); layer(0); nav('Files'); layer(1); p.go_back(); layer(0); assert where()[0] == 'home'; ok('closing with a button leaves nothing behind that a swipe would have to pass')
+    # The page is back in its place with the first picture and does not move after that.
+    nav('Tools'); layer(1); p.evaluate("scrollTo(0,700)"); p.wait_for_timeout(300); y = p.evaluate('scrollY'); p.evaluate("openTool('compress-pdf','Compress PDF')"); layer(2); p.wait_for_timeout(500)
+    seen = p.evaluate('''async()=>{const out=[];let on=false;addEventListener('popstate',()=>{on=true},{once:true});history.back();const end=performance.now()+1500;
+      while(performance.now()<end){await new Promise(r=>requestAnimationFrame(r));if(on)out.push(Math.round(scrollY))}return [...new Set(out)]}'''); assert y > 300 and seen == [round(y)] and not p.evaluate("[...document.querySelectorAll('#content,#content *')].some(n=>n.getAnimations().length)"), (y, seen); layer(1); p.go_back(); layer(0); ok('after a swipe the page stands still, where it was')
+    # A result nobody saved is never thrown away by a swipe.
+    p.evaluate("openTool('compare-pdfs','Compare PDFs')"); layer(1); p.evaluate("addOutput({name:'r.pdf',blob:new Blob(['x'])})"); p.go_back(); sheet = p.get_by_role('dialog', name='Unsaved result'); sheet.wait_for(); layer(1); p.go_back(); p.wait_for_timeout(700); assert sheet.is_visible(); sheet.get_by_role('button', name='Save in Folio').tap(); p.wait_for_function("state.files.some(f=>f.name==='r.pdf')"); p.wait_for_timeout(900); layer(0); ok('an unsaved result asks, and stays until it is answered')
+    # Changes in Edit PDF.
+    p.evaluate("openFileTool(state.files.find(f=>f.name==='b.pdf'),'edit-pdf','Edit PDF')"); layer(1); p.wait_for_function("async()=>{const r=await document.querySelector('#tool-frame').contentDocument?.querySelector('embedpdf-container')?.registry;return r?.getPlugin('document-manager')?.provides().getDocumentCount()===1}", timeout=60000)
+    p.evaluate("()=>{editTouched=async()=>true}"); p.go_back(); sheet = p.get_by_role('dialog', name='Leave without your changes?'); sheet.wait_for(); layer(2); p.go_back(); sheet.wait_for(state='hidden'); layer(1); assert where()[2] is False; p.locator('#back').tap(); sheet.get_by_role('button', name='Leave').tap(); p.wait_for_timeout(1200); layer(0); assert where() == ['home', '', True, 0]; ok('changes in a PDF are not lost by a swipe')
+    p.go_forward() if p.evaluate('history.length') > 1 else None; p.wait_for_timeout(1500); assert where() == ['home', '', True, 0] and p.evaluate('history.state.layer') == 0; ok('swiping forward changes nothing'); assert not p.errors, p.errors; ctx.close()
 def report(browser):
     """Problem reports and wishes: with screenshots, without an account, and without internet."""
     S, U, kind, device, call = world(browser); c, p = device(); S['reports'] = []; pic = Image.effect_noise((1179, 2556), 60).convert('RGB'); f = io.BytesIO(); pic.save(f, 'PNG')

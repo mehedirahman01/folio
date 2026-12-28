@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent; TESTS = ROOT / 'tests'; PORT = os.getenv('PORT', '8790'); JOBS = int(os.getenv('JOBS', os.cpu_count() or 2))
 WRANGLER = 'wrangler@4.177.0'
 HELPERS = {'world', 'installed'}  # looks like a test section but only sets the scene
-OTHER = {'smoke': [''], 'office_smoke': [''], 'webkit_test': [''], 'webkit_sealed_test': [''], 'webkit_storage_test': [''], 'webkit_office_test': ['docx', 'xlsx', 'pptx'], 'office_guard_test': ['convert', 'init', 'page', 'always', 'crash'],
+OTHER = {'patient': [], 'smoke': [''], 'office_smoke': [''], 'webkit_test': [''], 'webkit_sealed_test': [''], 'webkit_back_test': [''], 'webkit_storage_test': [''], 'webkit_office_test': ['docx', 'xlsx', 'pptx'], 'office_guard_test': ['convert', 'init', 'page', 'always', 'crash'],
          'security_test': ['folio', 'headers', *(f'pages {n}/4' for n in range(1, 5))]}
 CRITICAL = ['smoke', 'launch_test sync', 'launch_test damaged', 'launch_test cloud', 'launch_test sealed', 'launch_test unfinished', 'launch_test everyday', 'launch_test pages', 'security_test headers', 'office_editor_test offline']
 SECONDS = {'office_guard_test': 75, 'office_smoke': 60, 'webkit_test': 40, 'webkit_office_test': 30, 'launch_test': 25, 'photo_test': 20, 'office_editor_test export': 60, 'office_editor_test keyboard': 60, 'office_editor_test turn': 60, 'office_editor_test': 30, 'security_test pages': 90}  # rough, only to share the work evenly
@@ -33,7 +33,7 @@ def share(tests, part, parts):
     return piles[part - 1]
 
 def run(test):
-    name, *args = test.split(); start = time.time(); command = [sys.executable, str(TESTS / f'{name}.py'), *args]
+    name, *args = test.split(); start = time.time(); command = [sys.executable, str(TESTS / 'patient.py'), str(TESTS / f'{name}.py'), *args]
     if name.startswith('webkit'): command = ['xvfb-run', '-a', *command]
     env = {**os.environ, 'FOLIO_URL': f'http://127.0.0.1:{PORT}', 'PYTHONUNBUFFERED': '1', 'no_proxy': '127.0.0.1', 'NO_PROXY': '127.0.0.1'}
     shots = ROOT / 'test-results' / re.sub(r'\W+', '-', test); shots.mkdir(parents=True, exist_ok=True); env['FOLIO_SHOTS'] = str(shots)

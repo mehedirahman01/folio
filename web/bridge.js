@@ -7,12 +7,13 @@
   const stylesheet=document.createElement('link');stylesheet.rel='stylesheet';stylesheet.href='/workspace/tool-theme.css';document.head.appendChild(stylesheet);
   const syncTheme=()=>{let dark=false;try{dark=embedded?window.parent.document.documentElement.classList.contains('dark'):(localStorage.getItem('folio-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark'}catch{}root.classList.toggle('folio-light',!dark)};syncTheme();
   const rebrand=()=>{
-    document.head.appendChild(stylesheet);document.title=document.title.replace(/BentoPDF/g,'Folio');
-    const logo=document.querySelector('#nav-logo'),brand=document.querySelector('#nav-brand a,#nav-brand');if(logo){logo.src='/icons/icon-192.png';logo.alt=''}if(brand){brand.textContent='Folio';if(brand.href)brand.href='/workspace/'}
+    if(document.head.lastElementChild!==stylesheet)document.head.appendChild(stylesheet);if(document.title.includes('BentoPDF'))document.title=document.title.replace(/BentoPDF/g,'Folio');
+    const logo=document.querySelector('#nav-logo'),brand=document.querySelector('#nav-brand a,#nav-brand');if(logo&&!logo.src.endsWith('/icons/icon-192.png')){logo.src='/icons/icon-192.png';logo.alt=''}if(brand&&brand.textContent!=='Folio'){brand.textContent='Folio';if(brand.href)brand.href='/workspace/'}
     const scope=document.querySelector('#tool-uploader,#uploader');if(!scope)return;
     const walk=document.createTreeWalker(scope,NodeFilter.SHOW_TEXT);while(walk.nextNode())if(walk.currentNode.data.includes('BentoPDF'))walk.currentNode.data=walk.currentNode.data.replace(/BentoPDF/g,'Folio')
   };
-  document.addEventListener('DOMContentLoaded',()=>{rebrand();setTimeout(rebrand,700)});
+  /* The page's own texts arrive late on a slow device, so it is looked at again whenever something is added in the first half minute. */
+  document.addEventListener('DOMContentLoaded',()=>{rebrand();let wait=0;const late=new MutationObserver(()=>{if(!wait)wait=setTimeout(()=>{wait=0;rebrand()},50)});late.observe(document.body,{subtree:true,childList:true,characterData:true});setTimeout(()=>{late.disconnect();clearTimeout(wait);rebrand()},30000)});
   // Pages that convert Office files get the same protection against a stalled converter as Folio's own tools.
   const loader=()=>performance.getEntriesByType('resource').find(r=>/\/libreoffice-loader-[^/]*\.js$/.test(r.name))?.name;
   window.addEventListener('load',()=>{const url=loader();if(url)Promise.all([import(url),import('/workspace/office-guard.js')]).then(([m,g])=>g.guardOffice(m.t('/libreoffice-wasm/'))).catch(()=>{})});

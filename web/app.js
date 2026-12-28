@@ -48,7 +48,10 @@ tools.push(['edit-pdf','Edit PDF','Mark up pages or change text','pen'],['form-f
 const mainTools=tools.filter(t=>!TOOL_ALIAS[t[0]]);
 const groupIcons={'Pages and layout':'organize','Annotate and design':'pen','Convert to PDF':'convert','Convert from PDF':'image','Security and signatures':'lock','Files and repair':'folder'};
 for(const [group,rows] of toolDirectory)for(const [id,name,desc] of rows)tools.push([id,name,desc,groupIcons[group]]);
-function animateView(node){node.classList.remove('view-enter');void node.offsetWidth;node.classList.add('view-enter')}
+/* The pages on the way to this one, for back.js. A swipe already moves the page, so Folio's own movement would come on top. */
+const trail=['home'];let goingBack=false,noteDepth=()=>{};
+function noteTrail(view){const at=trail.indexOf(view);if(at<0)trail.push(view);else trail.length=at+1}
+function animateView(node){node.classList.remove('view-enter');if(goingBack)return;void node.offsetWidth;node.classList.add('view-enter')}
 
 let state={files:[],folders:[],library:'',token:'',engine:false}, current='home', folder='', active='', pending=[], filter='';
 function readPrefs(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return Array.isArray(v)?v:fallback}catch{return fallback}}
@@ -105,7 +108,10 @@ function toolCard(t){const wrap=el('div','tool-tile'),b=button('',()=>openTool(t
 function grid(list){const d=el('div','tools-grid');list.forEach(t=>d.append(toolCard(t)));content.append(d)}
 /* Coming back puts a list where it was; opening a page from the menu starts at the top. */
 const scrolled={};
-function show(view,back=false){if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;frame.src='about:blank';content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
+/* Going to another page inside the frame would count as a step in the browser's history, so the page is replaced. */
+let framePage='about:blank';
+function toolFrame(url){framePage=new URL(url,location.origin).href;frame.contentWindow.location.replace(framePage)}
+function show(view,back=false){noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
 async function openFileTool(f,id,name){try{const r=await fetch('/workspace-api/file?path='+encodeURIComponent(f.path));if(!r.ok)throw Error('Cannot open file');const blob=await r.blob();openTool(id,name,[new File([blob],f.name,{type:extension(f)==='pdf'?'application/pdf':extension(f)==='png'?'image/png':['jpg','jpeg'].includes(extension(f))?'image/jpeg':'application/octet-stream'})])}catch(e){toast(e.message)}}
 /* Edit PDF is two upstream editors behind one switch: marking up pages, and changing the text already there. */
 const editModes=[['edit-pdf','Mark up'],['edit-pdf-text','Change text']];let editFile=null;
@@ -115,6 +121,15 @@ let editCarry=null;
 async function editTouched(){
  const d=frame.contentDocument;/* Text that is still open counts too: exporting closes it first. */if(active==='edit-pdf-text')return !!d?.querySelector('#save.dirty,#undo:not([disabled]),[contenteditable]:not([contenteditable=false])');
  const r=await Promise.race([d?.querySelector('embedpdf-container')?.registry,new Promise(x=>setTimeout(x,1500))]);if(!r)return false;if(r.getPlugin('document-manager').provides().getDocumentCount()>1)throw Error('several files');return r.getPlugin('history').provides().getHistoryState().global.canUndo;
+}
+/* The two editors keep their changes in their own page and lose them with it, so leaving asks first, unless a result was made. */
+let editDone=false,leaving=false;
+async function leaveTool(){
+ if(leaving)return;const from=active;
+ if(editModes.some(m=>m[0]===from)&&!frame.hidden&&!editDone&&!outputs.length){leaving=true;let touched;try{touched=await editTouched()}catch{touched=true}finally{leaving=false}
+  if(active!==from||screen.hidden)return;
+  if(touched){const d=openSheet('Leave without your changes?',el('p','muted','What you changed in this PDF is not saved yet. Stay and export it to keep it.'),button('Stay',()=>d.close(),'primary'),button('Leave',()=>{d.close();show(current,true)},'secondary'));d.classList.add('ask-sheet');return}}
+ show(current,true)
 }
 async function switchEdit(id){
  if(active===id||editCarry)return;let file=editFile;const from=active,modes=$('#edit-modes');
@@ -132,11 +147,11 @@ const PAGE_TYPES={'psd-to-pdf':['psd'],'json-to-pdf':['json'],'email-to-pdf':['e
 function pickFirst(id,name){
  const root=$('#native-workbench'),shell=el('div','native-shell'),head=el('div','native-heading'),text=el('div'),tool=tools.find(t=>t[0]===id);text.append(el('h1','',name),el('p','muted',tool?tool[2]+'.':''));head.append(text);
  shell.append(head,filePicker({types:PAGE_TYPES[id]||['pdf'],multi:TAKES_MANY.has(id),collect:true,take:files=>openTool(id,name,files,true)}));
- root.replaceChildren(shell);root.dataset.step='pick';root.hidden=false;frame.src='about:blank';frame.hidden=$('#open-tab').hidden=$('#tool-title').hidden=$('#edit-modes').hidden=true
+ root.replaceChildren(shell);root.dataset.step='pick';root.hidden=false;toolFrame('about:blank');frame.hidden=$('#open-tab').hidden=$('#tool-title').hidden=$('#edit-modes').hidden=true
 }
-function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;screen.hidden=false;animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;frame.src='/'+id+'.html';}
-frame.addEventListener('load',()=>{let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&frame.src.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===frame.src.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}});
-window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.kind==='folio-command'){openPalette();return}if(e.data?.kind==='folio-selected'){if(e.data.files?.[0] instanceof File){editFile=e.data.files[0];outputPick++}return}if(e.data?.kind==='folio-output'&&e.data.blob instanceof Blob){if(editCarry){editCarry(e.data.blob);return}addOutput(e.data);if(/\.pdf$/i.test(e.data.name))editFile=new File([e.data.blob],e.data.name,{type:'application/pdf'})}else if(e.data?.kind==='folio-input-failed'){toast('This tool needs manual file selection. Download the file from your library and select it.')}})
+function openTool(id,name,files=[],advanced=false,goOn=false){let preset='';if(TOOL_ALIAS[id]&&!advanced){[id,preset]=TOOL_ALIAS[id];name=tools.find(t=>t[0]===id)[1]}if(id==='share-files'){show('share');return}if(id==='office-edit'||PHOTO_TOOLS[id]){show(id);if(goOn)resumePhoto(id);return}if(!state.engine){toast('The PDF engine is not available. Reload Folio.');return}if(screen.hidden)scrolled[current]=scrollY;resetNative();filter='';$('#search').value='';active=id;editDone=false;const editing=editModes.some(m=>m[0]===id),listed=editing?'edit-pdf':id;if(editing){name='Edit PDF';editFile=files[0]||null;$('#edit-modes').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',editModes[i][0]===id))}$('#edit-modes').hidden=!editing;recentTools=[listed,...recentTools.filter(x=>x!==listed)].slice(0,6);savePrefs();pending=[];if(editing&&files.length&&outputs.length===1)clearOutputs();else leaveOutputs();$('#tool-title').textContent=name;content.hidden=true;screen.hidden=false;animateView(screen);window.scrollTo(0,0);$('#crumb').textContent='All tools / '+name;closeNav();if(!advanced&&nativeSpecs[id]){openNative(id,name,files,goOn,preset);return}if(!files.length&&!OPENS_EMPTY.has(id)){pickFirst(id,name);return}pending=files;toolFrame('/'+id+'.html');}
+frame.addEventListener('load',()=>{let path='';try{path=frame.contentWindow.location.pathname}catch{}if(/^\/(?:workspace\/?|index(?:\.html)?)?$/.test(path)){show(current,true);return}if(pending.length&&framePage.startsWith(location.origin)&&frame.contentWindow.location.href.replace(/\.html$/,'')===framePage.replace(/\.html$/,'')){const input=pending;pending=[];frame.contentWindow.postMessage({kind:'folio-input',files:input},location.origin)}});
+window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;if(e.data?.kind==='folio-command'){openPalette();return}if(e.data?.kind==='folio-selected'){if(e.data.files?.[0] instanceof File){editFile=e.data.files[0];outputPick++}return}if(e.data?.kind==='folio-output'&&e.data.blob instanceof Blob){if(editCarry){editCarry(e.data.blob);return}editDone=true;addOutput(e.data);if(/\.pdf$/i.test(e.data.name))editFile=new File([e.data.blob],e.data.name,{type:'application/pdf'})}else if(e.data?.kind==='folio-input-failed'){toast('This tool needs manual file selection. Download the file from your library and select it.')}})
 /* Results of the bundled tools. Some tools hand over several files, one after the other. */
 let outputs=[],outputPick=0;
 function addOutput({name,blob}){
@@ -154,7 +169,7 @@ function drawOutput(){
 async function keepOutputs(list){for(const o of list){const r=await save(o.blob,o.name);outputs=outputs.filter(x=>x!==o);if(list.length===1)toast('Saved '+r.path,true)}if(list.length>1)toast('Saved '+list.length+' files',true);drawOutput();await refresh()}
 /* Nothing was downloaded, so leaving a tool with a finished result must not lose it silently. */
 function leaveOutputs(){
- if(!outputs.length)return;const list=outputs;clearOutputs();const d=el('dialog','share-dialog'),row=el('div','buttons'),label=list.length===1?list[0].name:list.length+' files';d.setAttribute('aria-label','Unsaved result');
+ if(!outputs.length)return;const list=outputs;clearOutputs();const d=el('dialog','share-dialog'),row=el('div','buttons'),label=list.length===1?list[0].name:list.length+' files';d.setAttribute('aria-label','Unsaved result');d.addEventListener('cancel',e=>e.preventDefault());
  const keep=button('Save in Folio',async()=>{keep.disabled=true;try{await keepOutputs(list);d.close()}catch(e){keep.disabled=false;toast(e.message)}},'primary');row.append(keep,button('Discard',()=>d.close(),'secondary'));d.append(el('h2','','Keep the result?'),el('p','muted',label+' is not saved yet.'.replace('is',list.length===1?'is':'are')),row);d.addEventListener('close',()=>d.remove());document.body.append(d);d.showModal()
 }
 window.addEventListener('beforeunload',e=>{if(outputs.length)e.preventDefault()});
@@ -163,9 +178,9 @@ $('#preview-output').onclick=()=>{const o=outputs[0];if(o)previewUnsaved(o.blob,
 $('#share-output').onclick=()=>{const o=outputs[0];if(o)shareDocument(o.blob,o.name)};
 $('#download-output').onclick=async()=>{for(const o of [...outputs]){downloadBlob(o.blob,o.name);await new Promise(r=>setTimeout(r,400))}};
 $('#dismiss-output').onclick=clearOutputs;
-$('#back').onclick=()=>show(current,true);$('#open-tab').onclick=()=>window.open(frame.src,'_blank','noopener');
+$('#back').onclick=()=>leaveTool();$('#open-tab').onclick=()=>window.open(framePage,'_blank','noopener');
 function matches(s){return s.toLowerCase().includes(filter.toLowerCase())}
-function render(){if(trashMode&&current==='library'&&!filter){showTrash();return}content.replaceChildren();
+function render(){noteDepth();if(trashMode&&current==='library'&&!filter){showTrash();return}content.replaceChildren();
  if(filter){title('Search results','Describe what you want to do in your own words, or type a file name.');const [best,...others]=findTools(filter),matchingFiles=state.files.filter(f=>matches(f.path)).slice(0,50);
   if(best){const card=el('div','panel intent-card'),text=el('div','intent-heading');text.append(icon(best.icon),el('strong','',best.label));card.append(text,el('p','muted',best.note+'.'),button('Open',()=>best.run(),'primary'));content.append(card)}
   if(matchingFiles.length){section('Documents');fileList(matchingFiles)}
@@ -189,7 +204,7 @@ function render(){if(trashMode&&current==='library'&&!filter){showTrash();return
 $('#import-input').onchange=e=>{importFiles([...e.target.files]);e.target.value=''};$('#scan-input').onchange=$('#camera-input').onchange=e=>{const files=[...e.target.files];e.target.value='';if(files.length)scanFlow.open(files)};
 if(innerWidth<=700)$('#search').placeholder='Find a tool or file';
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>show(b.dataset.view));
-$('#search').oninput=e=>{trashMode=false;filter=e.target.value.trim();if(!screen.hidden){resetNative();screen.hidden=true;frame.src='about:blank';content.hidden=false}render()};
+$('#search').oninput=e=>{trashMode=false;filter=e.target.value.trim();if(!screen.hidden){resetNative();screen.hidden=true;toolFrame('about:blank');content.hidden=false}render()};
 const palette=$('#palette'), paletteInput=$('#palette-input'), paletteResults=$('#palette-results');
 let paletteItems=[], paletteIndex=0, paletteReturn=null;
 function downloadFile(f){return downloadBrowserFile(f)}

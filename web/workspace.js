@@ -54,7 +54,7 @@ async function fillThumb(tile,blob,name,password='',box=[104,136]){
 async function loadPdf(f){
  const m=await pdfModule();
  const data=new Uint8Array(await (await fileBlob(f)).arrayBuffer());
- return m.getDocument({data,...(f.password?{password:f.password}:{}),cMapUrl:'/pdfjs-viewer/cmaps/',cMapPacked:true,standardFontDataUrl:'/pdfjs-viewer/standard_fonts/',wasmUrl:'/pdfjs-viewer/wasm/',iccUrl:'/pdfjs-viewer/iccs/',isEvalSupported:false,enableXfa:false,disableFontFace:false});
+ const task=m.getDocument({data,...(f.password?{password:f.password}:{}),cMapUrl:'/pdfjs-viewer/cmaps/',cMapPacked:true,standardFontDataUrl:'/pdfjs-viewer/standard_fonts/',wasmUrl:'/pdfjs-viewer/wasm/',iccUrl:'/pdfjs-viewer/iccs/',isEvalSupported:false,enableXfa:false,disableFontFace:false});task.promise.catch(()=>{});return task; // Closed before it was read: no fault.
 }
 function cleanupPreview(){previewGeneration++;paintVersion++;if(renderTask){try{renderTask.cancel()}catch{}renderTask=null}if(pdfTask){pdfTask.destroy().catch(()=>{});pdfTask=null}pdfDoc=null;if(downloadedImage){URL.revokeObjectURL(downloadedImage);downloadedImage=null}previewFile=null}
 function closePreview(){const d=document.querySelector('#document-preview');if(d?.open)d.close()}

@@ -42,7 +42,7 @@ function resetNative(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)nativeSession?.keep()});
 function openNative(id,name,initial=[],goOn=false,preset=''){
  const spec=nativeSpecs[id],serial=++nativeSerial;const startFolder=folder;
- frame.src='about:blank';frame.hidden=true;$('#open-tab').hidden=true;$('#tool-title').hidden=true;
+ toolFrame('about:blank');frame.hidden=true;$('#open-tab').hidden=true;$('#tool-title').hidden=true;
  const root=$('#native-workbench');root.hidden=false;root.replaceChildren();
  const shell=el('div','native-shell');root.append(shell);
  const heading=el('div','native-heading'),headingText=el('div');
