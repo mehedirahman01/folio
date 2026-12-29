@@ -12,6 +12,8 @@ Documents open out of their picture, and one floating bar holds the menu and the
 - Text follows the size chosen on the device.
 - Questions appear in Folio's own panels, in plain words.
 - Extra tools say how much space their download takes.
+- Turning Office files into PDF starts more reliably: the converter is tried first and started again if it hangs or breaks.
+- Encrypted sharing no longer calls a browser too old when making a key fails once by chance.
 
 ## 1.19.1
 

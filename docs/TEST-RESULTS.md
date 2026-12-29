@@ -10,6 +10,8 @@ Newest version first.
 | `launch_test.py preview` | An unsaved result can be read, saved and shared; a chosen file that is only looked at has no buttons for saving | Pass |
 | `webkit_office_test.py` and by eye in WebKitGTK | Word, Excel and PowerPoint open; PDFs open, scroll and close | Pass |
 | `office_guard_test.py thread` | A helper thread of LibreOffice's engine breaks on purpose: the converter starts again and the file is right | Pass |
+| `office_guard_test.py start`, `slowstart`, `trial`, `unknown`, `unreadable` | The converter breaks or loads too slowly while starting, hangs on its trial file, or reports something unknown: it starts again. A document that can't be read is said to be so at once | Pass |
+| Repeated conversions in Chromium on a busy computer | 146 Word, Excel and PowerPoint files, five browsers at once | All converted, 17 after a restart |
 | By eye at 390 px in Chromium, light and dark | Home, files, reading, page number, panels, Word, photo, text, account | Looked right |
 
 Not tried by the developer: a real iPhone or Android phone, above all the left edge, two fingers and how smooth it is. Simulated touch says nothing about that.

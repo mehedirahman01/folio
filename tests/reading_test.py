@@ -40,6 +40,7 @@ def pages(browser):
     for i in range(1, 9): p.touch('touchMove', (170 - i * 8, 400), (220 + i * 8, 400)); p.wait_for_timeout(16)
     p.touch('touchEnd'); z = p.evaluate('zoomScale'); assert 2.5 < z <= 4, z; p.wait_for_function("(()=>{const c=[...document.querySelectorAll('.pdf-leaf')].find(l=>l.near&&l.canvas)?.canvas;return c&&c.width/c.getBoundingClientRect().width>1.2})()"); ok('two fingers make it larger, and it is drawn again')
     drag(p, (200, 300), (200, 420)); assert p.evaluate('reader.on'); p.touchscreen.tap(200, 400); p.wait_for_timeout(60); p.touchscreen.tap(200, 400); p.wait_for_function('zoomScale===1'); p.touchscreen.tap(200, 400); p.wait_for_timeout(60); p.touchscreen.tap(200, 400); p.wait_for_function('zoomScale>2'); p.evaluate('leaves.zoom(1)'); ok('two taps go in and out')
+    p.wait_for_function("(()=>{const now=lens.state.name+$('#preview-stage').scrollTop+zoomScale;if(window.seen!==now){seen=now;since=performance.now()}return performance.now()-since>500})()"); p.still()  # The size has just changed and the page still settles; the lens follows it, and a button on its way out can't be pressed.
     p.locator('.lens').get_by_role('button', name='More').tap() if p.evaluate("lens.state.name") == 'read' else p.locator('.lens-item.words').tap()
     sheet = p.locator('dialog.sheet[open]'); sheet.wait_for(); p.still()
     if sheet.get_attribute('aria-label') == 'Actions': sheet.get_by_role('button', name='Pages and size').tap(); sheet = p.get_by_role('dialog', name='Pages'); sheet.wait_for()

@@ -13,6 +13,8 @@ const unbase64url=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','
 let agePromise=null;
 const ageModule=()=>agePromise??=import('/workspace/age.js').catch(e=>{agePromise=null;throw Error('The encryption could not be loaded. Connect to the internet and open Folio again.')});
 const tooOld=()=>Error('This browser is too old for encrypted sharing. Update it, then try again.');
+/* WebKit on Linux fails at about 1 key in 115 for no reason that concerns the person (measured 2026-12-29); each try makes a new random key. An old browser doesn't know the kind of key at all. */
+async function signingKeys(){for(let i=0;;i++)try{return await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}catch(e){if(e?.name!=='OperationError'||i>=4)throw tooOld()}}
 const signText=async(k,text)=>base64url(new Uint8Array(await crypto.subtle.sign('Ed25519',k.sign,text8.encode(text))));
 async function signedBy(sign_key,signature,text){try{return await crypto.subtle.verify('Ed25519',await crypto.subtle.importKey('raw',unbase64url(sign_key),'Ed25519',false,['verify']),unbase64url(signature),text8.encode(text))}catch{return false}}
 
@@ -23,7 +25,7 @@ async function ownKeys(now){
  const keys=await withLock('folio-keys',async()=>{
   const all=await getMeta('device-keys')||{};let k=all[me];
   if(!k){
-   const {generateHybridIdentity,identityToRecipient}=await ageModule();let pair;try{pair=await crypto.subtle.generateKey('Ed25519',false,['sign','verify'])}catch{throw tooOld()}
+   const {generateHybridIdentity,identityToRecipient}=await ageModule(),pair=await signingKeys();
    const secret=await generateHybridIdentity();k={device:await getMeta('device_id')||crypto.randomUUID(),secret,seal_key:await identityToRecipient(secret),sign:pair.privateKey,sign_key:base64url(new Uint8Array(await crypto.subtle.exportKey('raw',pair.publicKey))),told:0};
    all[me]=k;await saveMeta('device-keys',all);await saveMeta('device_id',k.device);navigator.storage?.persist?.().catch(()=>{})
   }
