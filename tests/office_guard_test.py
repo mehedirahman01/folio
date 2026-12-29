@@ -1,11 +1,11 @@
 """A stalled Office converter must be restarted and the document finished.
-Usage: office_guard_test.py convert|init|page|always|crash   (each runs on its own, so they can run side by side)"""
+Usage: office_guard_test.py convert|init|page|always|crash|thread   (each runs on its own, so they can run side by side)"""
 import base64, io, os, sys, time
 from docx import Document
 from playwright.sync_api import sync_playwright
 from pypdf import PdfReader
 case=sys.argv[1]
-swallow={'convert':"['convert',1]",'init':"['init',1]",'page':"['convert',1]",'always':"['convert',99]",'crash':"['convert',1]"}[case]
+swallow={'convert':"['convert',1]",'init':"['init',1]",'page':"['convert',1]",'always':"['convert',99]",'crash':"['convert',1]",'thread':"['none',0]"}[case]
 d=Document();d.add_paragraph('Folio guard proof');f=io.BytesIO();d.save(f);data=f.getvalue()
 STALL="(()=>{const [type,times]=%s;let left=times;const post=Worker.prototype.postMessage;window.stalls=0;Worker.prototype.postMessage=function(m,...r){if(m?.type===type&&left>0){left--;window.stalls++;CRASH;return}return post.call(this,m,...r)}})()"%swallow
 STALL=STALL.replace('CRASH',"this.dispatchEvent(new MessageEvent('message',{data:{type:'error',id:m.id,error:'unwind'}}))" if case=='crash' else '0')
@@ -13,6 +13,15 @@ def text(b):return ' '.join(p.extract_text() for p in PdfReader(io.BytesIO(b)).p
 with sync_playwright() as pw:
  br=pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'),args=['--no-sandbox','--disable-dev-shm-usage'])
  ctx=br.new_context();page=ctx.new_page();url=os.getenv('FOLIO_URL','http://127.0.0.1:8898')
+ errors=[];heard=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:'sent an error' in m.text and heard.append(m.text))
+ if case=='thread':
+  # One helper thread of the real engine breaks once, inside the engine's own code.
+  left=[1];start_="try{invokeEntryPoint(msgData.start_routine,msgData.arg)}"
+  def engine(route):
+   r=route.fetch();code=r.text();assert code.count(start_)==1;route.fulfill(response=r,body=code.replace(start_,"{const x=new XMLHttpRequest();x.open('GET','/break-now?'+workerID,false);x.send();if(x.responseText==='yes')throw new WebAssembly.Exception(new WebAssembly.Tag({parameters:[]}),[])}"+start_))
+  def now(route):
+   yes=route.request.url.endswith('?2') and left[0]>0;left[0]-=yes;route.fulfill(status=200,content_type='text/plain',body='yes' if yes else 'no')
+  ctx.route('**/libreoffice-wasm/soffice.js*',engine);ctx.route('**/break-now*',now)
  page.goto(url+'/workspace/');page.wait_for_function('navigator.serviceWorker.controller !== null');page.evaluate("installBrowserPack('office')")
  if case!='page':
   page.evaluate(STALL)
@@ -26,7 +35,12 @@ with sync_playwright() as pw:
    page.wait_for_function('outcome!==null',timeout=20000);said=page.evaluate('outcome');assert 'stopped working' in said,said
    print('ok  gives up with a message after three tries:',said)
   else:
-   out=page.evaluate(run,base64.b64encode(data).decode());assert page.evaluate('stalls')==1;assert 'Folio guard proof' in text(base64.b64decode(out))
+   out=page.evaluate(run,base64.b64encode(data).decode())
+   if case!='thread':assert page.evaluate('stalls')==1
+   assert 'Folio guard proof' in text(base64.b64decode(out))
+   if case=='thread':
+    # Exactly what the engine lets out when it breaks. launch_test.py convert accepts these words, and only together with the engine's own report.
+    page.wait_for_timeout(500);assert left[0]==0 and len(heard)==1 and errors[:1]==['Exception'] and errors==['Exception','ErrorEvent','null'][:len(errors)],(left,heard,errors)
    print('ok ',case,'stall recovered in',round(time.time()-start),'s')
  else:
   page.goto(url+'/odt-to-pdf.html')

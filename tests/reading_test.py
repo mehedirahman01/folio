@@ -19,6 +19,7 @@ def phone(browser, w=390, h=844, **more):
     p.card = lambda name: p.locator(f'#content [data-file="{name}"]').first; p.still = lambda: p.wait_for_function(STILL); return ctx, p
 def open_(p, name):
     p.card(name).tap(); p.locator('#document-preview[open]').wait_for(); p.wait_for_function("reader.on&&!document.querySelector('.flying')"); p.still()
+    if name.endswith('.pdf'): p.wait_for_function("document.querySelector('.reader-body .muted')||leaves.many>0&&document.querySelectorAll('.pdf-leaf').length===leaves.many"); p.still()  # The first page is there before the others: nobody can scroll yet. A damaged file has a sentence instead.
 def closed(p): p.wait_for_function("!document.querySelector('#document-preview').open"); p.still()
 def clean(p):
     left = p.evaluate("[document.querySelectorAll('.flyer').length,content.style.transform,[...document.querySelectorAll('.paper')].filter(n=>n.style.visibility).length,document.querySelector('.pwa-bottom').parentNode===lens.home,lens.state.name]"); assert left == [0, '', 0, True, 'menu'], left; assert not p.errors, p.errors

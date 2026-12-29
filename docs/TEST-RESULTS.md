@@ -9,6 +9,7 @@ Newest version first.
 | `reading_test.py`, Chromium with an iPhone's name and touch | Opening, scrolling, page overview, two fingers, double tap, pulling down, swiping from the left edge, catching on the way, turning the phone, Office files, "Reduce motion" | Pass |
 | `launch_test.py preview` | An unsaved result can be read, saved and shared; a chosen file that is only looked at has no buttons for saving | Pass |
 | `webkit_office_test.py` and by eye in WebKitGTK | Word, Excel and PowerPoint open; PDFs open, scroll and close | Pass |
+| `office_guard_test.py thread` | A helper thread of LibreOffice's engine breaks on purpose: the converter starts again and the file is right | Pass |
 | By eye at 390 px in Chromium, light and dark | Home, files, reading, page number, panels, Word, photo, text, account | Looked right |
 
 Not tried by the developer: a real iPhone or Android phone, above all the left edge, two fingers and how smooth it is. Simulated touch says nothing about that.
