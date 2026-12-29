@@ -1,6 +1,6 @@
 /* Word, Excel and PowerPoint on phones. The editor brings the menus of a computer, which cover a third of a phone's screen.
-   Folio hides them and draws its own: one row above the keyboard that follows what is selected, panels that open from it, and
-   "All menus" for the rest. This file holds what the three share, office-kinds.js what each of them adds. */
+   Folio hides them and draws its own: one row above the keyboard that follows what is selected, and panels that open from it.
+   This file holds what the three share, office-kinds.js what each of them adds, office-review.js comments, changes and paper. */
 const smallScreen=matchMedia('(max-width:700px),(max-height:500px) and (pointer:coarse)');
 /* Only fonts that look here as they do on a computer, and Bangla fonts that also hold Latin letters. */
 const OFFICE_FONTS=['Arial','Calibri','Cambria','Courier New','Open Sans','Times New Roman','Verdana'],BANGLA_FONTS=['Jamrul','Likhan','Mukti Narrow'];
@@ -23,6 +23,8 @@ const officeBarIcons={
  minus:'<path d="M5 12h14"/>',fit:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'};
 /* The editor sits in a frame inside a frame, both from this site. Without its commands the usual menus simply stay. */
 function editorInside(frame,kind='DOCX'){try{const w=frame.contentWindow.document.querySelector('iframe')?.contentWindow,api=w?.editor||w?.Asc?.editor;return api?.isDocumentLoadComplete&&(kind==='XLSX'?api.wb&&api.asc_setCellBold:api.WordControl?.m_oLogicDocument&&api.put_TextPrBold)?{w,api}:null}catch{return null}}
+/* Other words people may type into the search under More. */
+const TOOL_WORDS={Text:'font size letters colour color highlight strikethrough bold italic underline',Paragraph:'heading title style line spacing align centre center list bullets numbers indent space',Align:'left right centre center list bullets numbers indent',Page:'paper size a4 a5 letter margins columns sideways landscape print',Format:'font size colour color bold italic number currency euro percent date borders lines align wrap join',Rows:'columns insert delete hide freeze width height empty',Functions:'formula sum average count if',Search:'find replace',Read:'view',Share:'send pdf download',Changes:'track review accept reject',Comments:'review notes','List of contents':'table of contents','Count words':'number of words length','New page':'page break','Top of page':'header','Bottom of page':'footer',Picture:'image photo',Link:'web address url mail',Shape:'arrow circle box star line',Chart:'diagram graph',Notes:'speaker','This slide':'layout background transition delete duplicate','All slides':'size shape 16:9 4:3 numbers','Keep in view':'freeze','Empty cells':'clear delete',Filter:'show only'};
 /* One long press opens this instead of the editor's own menu, which is made for a mouse. */
 const OFFICE_CLIP=[['Cut','Cut'],['Copy','Copy'],['Paste','Paste'],['All','Select all'],['Remove','Delete']];
 const officeShapes=[['textRect','Text box','<path d="M4 6h16v12H4zM9 10h6M12 10v5"/>'],['rect','Rectangle','<path d="M4 6h16v12H4z"/>'],['roundRect','Rounded rectangle','<rect x="4" y="6" width="16" height="12" rx="4"/>'],['ellipse','Circle','<circle cx="12" cy="12" r="8"/>'],['triangle','Triangle','<path d="M12 5 20 19H4z"/>'],['diamond','Diamond','<path d="m12 4 8 8-8 8-8-8z"/>'],
@@ -39,10 +41,10 @@ async function officePicture(file){
 function officeAddress(text){text=text.trim();if(!text)return '';if(/^[^\s@/:]+@[^\s@/]+\.[^\s@/]+$/.test(text))return 'mailto:'+text;const url=/^[a-z][a-z0-9+.-]*:/i.test(text)&&!/^[^/:]+:\d/.test(text)?text:'https://'+text;try{return /^(https?|mailto):$/.test(new URL(url).protocol)?url:''}catch{return ''}}
 function officeBar(frame,kind,d,fresh=false){
  const found=editorInside(frame,kind);if(!found)return null;const {w,api}=found,run=officeCommands[kind](found),word=kind==='DOCX',sheet=kind==='XLSX';
- const root=w.document.documentElement,bar=el('div','office-bar'),row=el('div','office-bar-row'),strip=el('div','office-strip');let all=false,panel=null,plain=false,reading=false,stopped=false;
+ const root=w.document.documentElement,bar=el('div','office-bar'),row=el('div','office-bar-row'),strip=el('div','office-strip');let panel=null,plain=false,reading=false,stopped=false;
  const wide='left:0!important;width:100%!important;',style=el('style');
  /* The scrollbars of a computer lie outside the screen: a finger moves the page itself. */
- style.textContent='.folio-simple :is(#toolbar,#left-menu,#right-menu,#statusbar,#viewport-hbox-layout .layout-resizer,[id^=menu-container-id-context-menu],#editor_sdk>[id^=menu-container]){display:none!important}.folio-simple :is(body,#viewport){overflow:clip!important;overscroll-behavior:none}'+(sheet
+ style.textContent='.folio-simple :is(#toolbar,#left-menu,#right-menu,#statusbar,#viewport-hbox-layout .layout-resizer,[id^=menu-container-id-context-menu],#editor_sdk>[id^=menu-container],.asc-window:has(.comments-popover)){display:none!important}.folio-simple :is(body,#viewport){overflow:clip!important;overscroll-behavior:none}'+(sheet
   ?'.folio-simple #viewport .layout-item.middle{'+wide+'top:0!important;height:100%!important}.folio-simple #viewport-hbox-layout{'+wide+'height:100%!important}.folio-simple #viewport-hbox-layout>.layout-item:has(#editor_sdk){'+wide+'height:100%!important}.folio-simple :is(#viewport-hbox-layout .layout-ct.vbox){'+wide+'height:100%!important}.folio-simple #cell-editing-box{width:100%!important;top:0!important;height:44px!important}.folio-simple #editor_sdk{left:0!important;width:calc(100% + 14px)!important;top:44px!important;height:auto!important;bottom:-14px!important}.folio-simple #viewport-hbox-layout{overflow:clip!important}'
    +'.folio-simple :is(#ws-v-scrollbar,#ws-h-scrollbar,#ws-scrollbar-corner){visibility:hidden!important}.folio-simple #cell-editing-box *{box-sizing:border-box}.folio-simple #ce-cell-name{height:42px!important;width:76px!important;font-size:15px!important;padding:0 8px!important;pointer-events:none}.folio-simple :is(#ce-name-menu,#ce-cell-name+*,.ce-group-expand,#ce-btn-expand,.ce-group-name .btn){display:none!important}.folio-simple .ce-group-name{width:76px!important;height:44px!important}.folio-simple .ce-group-content{margin-left:76px!important;height:44px!important}.folio-simple #ce-cell-content{height:44px!important;font-size:16px!important;line-height:22px!important;padding:11px 10px!important;overflow-y:auto!important}'
   :'.folio-simple :is(#viewport .layout-item.middle,#viewport-hbox-layout,#editor_sdk){'+wide+'top:0!important;height:100%!important}.folio-simple #viewport-hbox-layout{overflow:hidden!important}.folio-simple #editor-container{left:-20px!important;width:calc(100% + 54px)!important;top:0!important;height:100%!important}.folio-simple :is(#id_vertical_scroll,#id_panel_right,#id_horscrollpanel,#id_panel_thumbnails,#id_panel_thumbnails_split,#id_panel_notes,#id_vert_scroll){visibility:hidden!important}');w.document.head.append(style);
@@ -54,7 +56,7 @@ function officeBar(frame,kind,d,fresh=false){
  const press=(b,on)=>b.setAttribute('aria-pressed',String(!!on));
  /* What is selected right now. Buttons name the value they stand for and follow it, wherever they are. */
  const now={},follow=(b,name,value=true)=>{b.dataset.on=name;b._is=value;press(b,now[name]===value);return b};
- const mark=changes=>{Object.assign(now,changes);for(const b of bar.querySelectorAll('[data-on]'))press(b,now[b.dataset.on]===b._is);for(const s of bar.querySelectorAll('select[data-shows]'))choose(s,now[s.dataset.shows])};
+ const mark=changes=>{Object.assign(now,changes);if(now.size>0)now.size=Math.round(now.size*2)/2;for(const b of bar.querySelectorAll('[data-on]'))press(b,now[b.dataset.on]===b._is);for(const s of bar.querySelectorAll('select[data-shows]'))choose(s,now[s.dataset.shows])};
  const toggle=(name,label,set,parent=null,value='')=>{const b=key(value||name,label,null,parent);follow(b,name);b.onclick=act(()=>{const on=now[name]!==true;mark({[name]:on});set(on)});return b};
  const choice=(iconName,label,name,value,set,parent=null)=>{const b=key(iconName,label,null,parent);follow(b,name,value);b.onclick=act(()=>{mark({[name]:value});set(value)});return b};
  const choose=(s,v)=>{if(v==null||v===''){s.selectedIndex=-1;return}v=String(v);if(![...s.options].some(o=>o.value===v))s.prepend(new Option(v,v));s.value=v};
@@ -64,10 +66,10 @@ function officeBar(frame,kind,d,fresh=false){
  const color=rgb=>{const c=rgb?new w.Asc.asc_CColor(...rgb):new w.Asc.asc_CColor();if(!rgb)c.put_auto(true);return c};
  const colors=(label,list,set)=>{const box=el('div','office-colors');box.setAttribute('role','group');box.setAttribute('aria-label',label);for(const [name,rgb] of list){const b=button('',act(()=>set(rgb,color(rgb))));b.setAttribute('aria-label',name);b.title=name;if(rgb)b.style.setProperty('--dot','rgb('+rgb+')');else if(name!=='Automatic')b.className='office-none';box.append(b)}return box};
  const line=(...parts)=>{const n=el('div','office-lines');n.append(...parts.filter(Boolean));return n},label=t=>el('p','office-label',t);
- const tiles=(...list)=>{const n=el('div','office-tiles');for(const [name,text,fn,stay] of list.filter(Boolean)){const b=button('',()=>{if(!stay)shut();busy(fn);if(!stay)back()});b.append(icon(name),el('span','',text));n.append(b)}return n};
+ const tiles=(...list)=>{const n=el('div','office-tiles');for(const [name,text,fn,stay] of list.filter(Boolean)){const b=button('',()=>{used(text);if(!stay)shut();busy(fn);if(!stay)back()});b.append(icon(name),el('span','',text));n.append(b)}return n};
  /* A small form. The first field has the focus, so the keyboard comes with it. */
  const form=(fields,name,done,extra=[])=>{
-  const f=el('form','office-form'),inputs=fields.map(([text,value,type='text',more={}])=>{const l=el('label','',text),i=el('input');i.type=type;i.value=value??'';Object.assign(i,more);l.append(i);f.append(l);return i});
+  const f=el('form','office-form'),inputs=fields.map(([text,value,type='text',more={}])=>{const l=el('label','',text),i=el(type==='textarea'?'textarea':'input');if(type!=='textarea')i.type=type;i.value=value??'';Object.assign(i,more);l.append(i);f.append(l);return i});
   const go=button(name,null,'primary'),buttons=el('div','office-form-end');go.type='submit';buttons.append(...extra.map(([t,fn])=>{const b=button(t,()=>{shut();busy(fn);back()});b.type='button';return b}),go);f.append(buttons);
   f.onsubmit=e=>{e.preventDefault();busy(()=>{if(done(...inputs.map(i=>i.value))!==false){shut();back()}})};setTimeout(()=>inputs[0]?.focus({preventScroll:true}),30);return f};
  const count=(text,value,min,max)=>{const n=el('div','office-count'),out=el('output','',String(value)),step=by=>()=>{value=Math.max(min,Math.min(max,value+by));out.textContent=value};n.append(el('span','',text),key('minus','Fewer: '+text,step(-1)),out,key('plus','More: '+text,step(1)));n._value=()=>value;return n};
@@ -77,16 +79,16 @@ function officeBar(frame,kind,d,fresh=false){
  const show=(title,parts,opener=null,tall=false)=>{
   shut();float.remove();const p=el('div','office-panel'+(tall?' office-tall':''));p.setAttribute('role','region');p.setAttribute('aria-label',title);
   if(tall){const top=el('div','office-panel-top');top.append(el('strong','',title),key('close','Close',()=>{shut();back()}));p.append(top);if(!p.querySelector('input'))w.document.activeElement?.blur?.()}
-  p.append(...parts.filter(Boolean));panel=p;bar.prepend(p);d.dataset.panel='';if(opener){press(opener,true);opener.setAttribute('aria-expanded','true')}mark({});fit();return p};
+  p.append(...parts.filter(Boolean));panel=p;p._for=title;bar.prepend(p);d.dataset.panel='';if(opener){press(opener,true);opener.setAttribute('aria-expanded','true')}mark({});fit();return p};
  function shut(){if(!panel)return;if(run.onSearch){run.onSearch=run.onReplaced=null;busy(run.endSearch)}panel.remove();panel=null;delete d.dataset.panel;openers.forEach(b=>{press(b,false);b.setAttribute('aria-expanded','false')});fit()}
- const opener=(name,text,build,parent=null,tall=false)=>{const b=key(name,text,()=>{const was=b.getAttribute('aria-expanded')==='true';shut();if(!was)show(text,build(),b,tall)},parent);press(b,false);b.setAttribute('aria-expanded','false');openers.push(b);return b};
+ const opener=(name,text,build,parent=null,tall=false)=>{const b=key(name,text,()=>{const was=b.getAttribute('aria-expanded')==='true';shut();if(!was)show(text,build(),b,tall)},parent);const open=panel?._for===text;press(b,open);b.setAttribute('aria-expanded',String(open));openers.push(b);return b};
  // What all three have
  const undo=key('undo','Undo',act(run.Undo)),redo=key('undo','Redo',act(run.Redo)),past=el('div','office-past');redo.classList.add('history-redo');undo.disabled=redo.disabled=true;past.append(undo,redo);
  const known=new Set((w.AscFonts?.g_font_infos||[]).map(f=>f.Name));
  const letters=()=>{
   const group=(name,names)=>{const g=document.createElement('optgroup');g.label=name;g.append(...names.filter(n=>known.has(n)).map(n=>new Option(n,n)));return g},picks=el('div','office-picks');
   picks.append(pick('Font','font',[group('Fonts',OFFICE_FONTS),group('Bangla',BANGLA_FONTS)].filter(g=>g.children.length),v=>run.font(v)),pick('Size','size',OFFICE_SIZES.map(n=>new Option(n,n)),v=>run.size(Number(v))));
-  return [picks,line(toggle('strike','Strikethrough',run.strike),toggle('raised','Raised, like m²',run.raised),toggle('lowered','Lowered, like H₂O',run.lowered),key('plain','Remove formatting',act(run.plain))),label('Colour'),colors('Colour',OFFICE_COLORS,(rgb,c)=>run.color(c)),...run.mark?[label('Highlight'),colors('Highlight',OFFICE_MARKS,run.mark)]:[]]};
+  return [line(toggle('bold','Bold',run.bold),toggle('italic','Italic',run.italic),toggle('line','Underline',run.line,null,'underline'),toggle('strike','Strikethrough',run.strike),toggle('raised','Raised, like m²',run.raised),toggle('lowered','Lowered, like H₂O',run.lowered),key('plain','Remove formatting',act(run.plain))),picks,label('Colour'),colors('Colour',OFFICE_COLORS,(rgb,c)=>run.color(c)),...run.mark?[label('Highlight'),colors('Highlight',OFFICE_MARKS,run.mark)]:[]]};
  const link=()=>{
   const old=now.link,text=run.linkText(old);
   show(old?'Change link':'Link',[form([['Address',old?.url||'','url',{placeholder:'example.com',autocapitalize:'off',autocomplete:'off',spellcheck:false,inputMode:'url',type:'text'}],...text===null?[]:[['Text',text]]],old?'Change':'Insert',(address,shown)=>{const url=officeAddress(address);if(!url){toast('Type a web address or an email address.');return false}run.link(url,text===null?null:(shown||address).trim(),old)},old?[['Remove link',()=>run.unlink(old)]]:[])],null,true)};
@@ -109,23 +111,32 @@ function officeBar(frame,kind,d,fresh=false){
  for(const t of ['pointerdown','mousedown'])float.addEventListener(t,e=>e.preventDefault());
  const touch=e=>{spot=[e.clientX,e.clientY];float.remove()};w.addEventListener('pointerdown',touch,true);
  const held=()=>{if(!plain||stopped)return;float.replaceChildren(...clipRow().children);d.append(float);const f=frame.getBoundingClientRect(),b=float.getBoundingClientRect(),top=f.top+spot[1]-b.height-28;float.style.left=Math.max(8,Math.min(innerWidth-b.width-8,spot[0]-b.width/2))+'px';float.style.top=(top<f.top+4?Math.min(f.top+spot[1]+28,f.bottom-b.height-8):top)+'px'};
- const rest=()=>[tiles(['search','Search',search,true],...own.rest(),['share','Share',()=>d._share()],['menu','All menus',()=>full(true)]),clipRow(),officeMark()];
- const simple=button('Simple toolbar',()=>full(false),'secondary office-simple');bar.append(strip,row,simple);
+ /* Under More is everything that has no place in the bar. A search finds every tool, whatever panel it is in, and the ones used last stand first. */
+ const LAST='folio-office-last-'+kind,plainName=t=>t.replace(/ \(.*\)$/,''),lately=()=>{try{const v=JSON.parse(localStorage.getItem(LAST));return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}};
+ const tools=()=>{const names=new Set();return [['search','Search',search,true],...own.panels().map(([name,text,build])=>[name,text,()=>show(text,build(),null,true),true]),...own.rest(),['share','Share',()=>d._share()],...own.tools()].filter(t=>t&&!names.has(t[1])&&names.add(t[1]))};
+ const used=text=>{text=plainName(text);if(reading||!tools().some(t=>plainName(t[1])===text))return;try{localStorage.setItem(LAST,JSON.stringify([text,...lately().filter(t=>t!==text)].slice(0,8)))}catch{}};
+ const rest=()=>{
+  const all=tools(),shown=new Set([...row.querySelectorAll('button')].map(b=>b.getAttribute('aria-label'))),find=el('input'),out=el('div','office-found'),wide=Math.max(3,Math.floor((Math.min(innerWidth,620)-10)/88));
+  find.type='text';find.enterKeyHint='search';find.placeholder='Find a tool';find.setAttribute('aria-label','Find a tool');find.autocomplete=find.autocapitalize='off';find.spellcheck=false;
+  const draw=()=>{const q=find.value.trim().toLowerCase();if(q){const hits=all.filter(t=>t[1].toLowerCase().includes(q)||(TOOL_WORDS[plainName(t[1])]||'').split(' ').some(w=>w.startsWith(q))).sort((a,b)=>b[1].toLowerCase().startsWith(q)-a[1].toLowerCase().startsWith(q));out.replaceChildren(hits.length?tiles(...hits):el('p','muted','Nothing found'));return}
+   const last=lately().filter(t=>!shown.has(t)).map(t=>all.find(x=>plainName(x[1])===t)).filter(Boolean).slice(0,wide),usual=[['search','Search',search,true],...own.panels().filter(p=>!shown.has(p[1])).map(p=>all.find(t=>t[1]===p[1])),...own.rest(),['share','Share',()=>d._share()]];
+   out.replaceChildren(...last.length?[label('Used last'),tiles(...last),label('Everything else')]:[],tiles(...usual),clipRow(),officeMark())};
+  find.oninput=draw;find.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(find.value.trim())out.querySelector('.office-tiles button')?.click()}};draw();return [find,out]};
+ bar.append(strip,row);
  let timer;const fit=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(stopped)return;w.dispatchEvent(new w.Event('resize'));try{run.resize();own.fit?.();if(writing())run.caret()}catch{}},60)};
  /* The keyboard is open for the text itself, not for a field in the editor's own menus. */
  const writing=()=>'typing' in d.dataset&&/^(area_id|ce-cell-content)$/.test(w.document.activeElement?.id||'');
- /* The full menus and the keyboard don't fit on a phone together: the keyboard closes, and while writing the short toolbar is back. */
- function full(on){all=on;shut();if(on)w.document.activeElement?.blur?.();apply()}
  /* The editor remembers its colours for every window. On a computer they stay as they were chosen there. */
  function shade(){
   const themes=w.Common?.UI?.Themes,dark=document.documentElement.classList.contains('dark')&&plain;if(!themes||!!themes.isDarkTheme?.()===dark)return;const names=['ui-theme-id','ui-theme','content-theme'],kept=names.map(n=>localStorage.getItem(n));
   try{themes.setTheme(dark?'theme-dark':'theme-classic-light');own.shade?.(dark)}catch(e){console.warn(e)}names.forEach((n,i)=>kept[i]===null?localStorage.removeItem(n):localStorage.setItem(n,kept[i]))
  }
  function apply(){
-  if(stopped)return;const small=smallScreen.matches,short=small&&(!all||writing());bar.hidden=!small;row.hidden=strip.hidden=!short;simple.hidden=short;if(!short){shut();float.remove()}
+  if(stopped)return;const short=smallScreen.matches;bar.hidden=!short;if(!short){shut();float.remove()}
   if(short!==plain){plain=short;root.classList.toggle('folio-simple',short);d.toggleAttribute('data-short',short);api.asc_setVisiblePasteButton?.(!short);own.plain?.(short);shade()}fit()
  }
- const draw=()=>{row.replaceChildren(...own.row().filter(Boolean));mark({})};
+ /* Five buttons with words. The first and the last never move; only the three between them follow what is touched. */
+ let drawn;const draw=()=>{drawn=own.state?.();row.replaceChildren(...own.row().filter(Boolean));for(const b of row.children)if(b.matches('button:not(.office-edit)')&&!row.querySelector('.office-signs')){const t=b.getAttribute('aria-label');b.append(el('span','',{'Edit cell':'Edit','Back to the text':'Back','Show comment':'Comment','Picture or shape':now.object?.shape?'Shape':'Picture'}[t]||t))}mark({})},follows=()=>{if(own.state()!==drawn)draw()};
  /* An iPhone lays its own bar with arrows and a tick over Folio's buttons as soon as the editor's hidden text field has the focus, even without
     a keyboard, and the editor takes the focus at every opportunity. So it doesn't get it while nothing can be typed. On a slide only the tap
     itself shows whether it is on text, so there the field lets go a moment later. */
@@ -136,7 +147,7 @@ function officeBar(frame,kind,d,fresh=false){
  const setReading=on=>{reading=on;d.toggleAttribute('data-reading',on);shut();api.asc_setRestriction(on?w.Asc.c_oAscRestrictionType.View:w.Asc.c_oAscRestrictionType.None);if(on)quiet();draw();fit()};
  const on=(name,fn)=>api.asc_registerCallback(name,(...x)=>{if(!stopped)try{fn(...x)}catch(e){console.warn(e)}});
  on(run.undo,v=>undo.disabled=!v);on(run.redo,v=>redo.disabled=!v);on('asc_onContextMenu',held);on('asc_onSetSearchCurrent',(a,b)=>run.onSearch?.(a,b));on('asc_onReplaceAll',(n,some)=>run.onReplaced?.(some??n));
- const kit={w,api,run,d,frame,now,mark,fresh,row,strip,act,key,toggle,choice,follow,pick,color,colors,line,label,tiles,form,count,picture,show,shut,quiet,opener,letters,link,shapes,table,search,clip,rest,fit,on,back,busy,draw,setReading,writing,isReading:()=>reading,isPlain:()=>plain,isStopped:()=>stopped};
+ const kit={w,api,run,d,frame,now,mark,fresh,row,strip,act,key,toggle,choice,follow,pick,color,colors,line,label,tiles,form,count,picture,show,shut,quiet,opener,letters,link,shapes,table,search,clip,rest,fit,on,back,busy,draw,follows,setReading,writing,isReading:()=>reading,isPlain:()=>plain,isStopped:()=>stopped};
  const own=officeKinds[kind](kit);draw();d.querySelector('header .office-title').after(past);
  const turned=()=>{float.remove();fit()};window.addEventListener('resize',turned);smallScreen.addEventListener('change',apply);d.addEventListener('folio-keyboard',apply);apply();own.start?.();
  const look=new MutationObserver(shade);look.observe(document.documentElement,{attributes:true,attributeFilter:['class']});

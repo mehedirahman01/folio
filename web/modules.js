@@ -3,29 +3,33 @@ async function installPack(){
  if(!await askFirst('Download Office conversion?','About 75 MB. It is kept in Folio on this device and then works without internet. No other app is installed.','Download'))throw Error('Download cancelled');
  return request('/workspace-api/office-pack?action=install');
 }
-function moduleBadge(value,kind=''){return el('span','module-badge '+kind,value)}
-function moduleRow(ico,name,desc,badge){
- const row=el('div','module-row'),info=el('div','module-info'),mark=icon(ico,'module-icon ic');
- info.append(el('strong','',name),el('p','muted',desc));row.append(mark,info,badge);return row;
+/* Every entry says the same things in the same order: its name, one sentence that begins with what it does, its size, one button. */
+const EXTRA_TOOLS=[['office','Office conversion','Turn Word, Excel and PowerPoint files into PDF.','file'],['advanced','More PDF tools','Turn PDFs into Word, e-books into PDF, and straighten scans.','layers'],['ocr','Text recognition','Make scans searchable, in English, German and Bangla.','text'],['photo','Photo tools','Make official photos and remove backgrounds.','person']];
+function extraRow(ico,name,does,note='',action=null){
+ const row=el('div','extra-row'),text=el('div','extra-text');text.append(el('strong','',name),el('p','',does));
+ if(note||action){const low=el('div','extra-low');low.append(el('small','muted',note));if(action)low.append(action);text.append(low)}
+ row.append(icon(ico),text);return row
 }
 function drawModuleManager(){
- title('Extra tools','Larger tools that are downloaded only when you want them.');
- const holder=el('div','module-list');content.append(holder);
+ title('Extra tools','Larger tools that you download only when you want them.');
+ const holder=el('div','extra-tools');content.append(holder);
+ const group=(name,...rows)=>{const box=el('div','panel extra-list');box.append(...rows);holder.append(el('h2','',name),box)};
  const display=async()=>{
-  holder.replaceChildren(el('p','muted','One moment…'));
+  if(!holder.childElementCount)holder.append(el('p','muted','One moment…'));
   try{
-   const data=await packStatus();if(!holder.isConnected)return;holder.replaceChildren();
-   const core=el('div','panel module-group');core.append(moduleRow('folder','Files','Your documents, previews and search.',moduleBadge('Included')),moduleRow('file','PDF tools','Merge, edit, convert and make smaller, on this device.',moduleBadge(state.engine?'Included':'Not included')));holder.append(core);
-   const item=el('div','panel module-group');item.append(moduleRow('grid','Office conversion','Turns Word, Excel and PowerPoint files into PDF and shows them exactly.',moduleBadge(data.available===false?'Not available':data.installed?'Downloaded':'Not downloaded')));
-   item.append(el('p','path','Takes '+size(data.bytes)+' on this device. No other app is needed.'));
-   const controls=el('div','buttons module-controls');
-   const change=button(data.installed?'Remove':'Download',async()=>{
-    if(data.installed&&!await askFirst('Remove Office conversion?','Your documents stay, and simple previews still work. You can download it again at any time.','Remove'))return;
-    change.disabled=true;change.textContent=data.installed?'Removing…':'Downloading…';
-    try{if(data.installed)await request('/workspace-api/office-pack?action=remove');else await installPack();toast(data.installed?'Removed':'Ready to use',true);display()}catch(e){toast(e.message);display()}
-   },data.installed?'secondary':'primary');change.disabled=data.available===false;controls.append(change);if(data.installed)controls.append(button('Convert documents',()=>openTool('to-pdf','Convert to PDF'),'primary'));item.append(controls);holder.append(item);
-   for(const [id,name,desc] of [['advanced','More PDF tools','PDF to Word, e-books to PDF and straight scans · about 52 MB'],['ocr','Text recognition','Searchable PDFs from scans in English, German and Bangla'],['photo','Photo tools','Official photos and background removal · about 38 MB. Loads by itself when you first use it']]){const state=await extraStatus(id);if(!holder.isConnected)return;const addon=el('div','panel module-group');addon.append(moduleRow('grid',name,desc,moduleBadge(state.available===false?'Not available':state.installed?'Downloaded':'Not downloaded')));const b=button(state.installed?'Remove':'Download',async()=>{if(state.installed&&!await askFirst('Remove '+name+'?','Your documents stay. You can download it again at any time.','Remove'))return;b.disabled=true;b.textContent=state.installed?'Removing…':'Downloading…';try{if(state.installed)await request('/workspace-api/'+id+'-pack?action=remove');else await extraInstall(id);toast(state.installed?'Removed':'Ready to use',true);display()}catch(e){toast(e.message);display()}},state.installed?'secondary':'primary');addon.append(b);b.disabled=state.available===false;holder.append(addon)}
-   const companion=el('div','panel module-group');companion.append(moduleRow('devices','Without internet','Get the PDF tools ready for offline use and save a backup.',moduleBadge('Optional')),button('Offline & install',()=>show('connect')));holder.append(companion);
+   const rows=await Promise.all(EXTRA_TOOLS.map(async([id,name,does,ico])=>{
+    const data=id==='office'?await packStatus():await extraStatus(id),there=data.installed,none=data.available===false,space=data.bytes?size(data.bytes):'';
+    const change=button(there?'Remove':'Download',async()=>{
+     if(there&&!await askFirst('Remove '+name+'?','Your documents stay. You can download it again at any time.','Remove'))return;
+     change.disabled=true;change.textContent=there?'Removing…':'Downloading…';
+     try{if(there)await request('/workspace-api/'+id+'-pack?action=remove');else if(id==='office')await installPack();else await extraInstall(id);toast(there?'Removed':'Ready to use',true)}catch(e){toast(e.message)}display()
+    },'secondary');change.setAttribute('aria-label',(there?'Remove ':'Download ')+name);
+    return extraRow(ico,name,does,none?'Not available here':[space,there?'Ready':''].filter(Boolean).join(' · '),none?null:change)
+   }));
+   if(!holder.isConnected)return;holder.replaceChildren();
+   group('Download when needed',...rows);
+   group('Already in Folio',extraRow('folder','Files','Keep, preview and search your documents.'),extraRow('grid','PDF tools','Merge, edit, convert and shrink PDFs.',state.engine?'':'Not available here'));
+   const go=button('',()=>show('connect'),'line-row'),text=el('span');text.append(el('strong','','Offline & install'),el('small','muted','Use Folio without internet, or put it on your home screen.'));go.append(icon('devices'),text,icon('next','ic go'));const box=el('div','panel line-rows');box.append(go);holder.append(box);
   }catch(e){if(holder.isConnected)holder.replaceChildren(el('p','muted',e.message),button('Try again',display))}
  };display();
 }

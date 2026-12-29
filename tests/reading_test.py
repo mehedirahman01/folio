@@ -1,6 +1,6 @@
 """Opening and reading a file on a phone, the lens (Folio's floating bar) and the menu. Chromium with the size and the touch screen of a phone, not a real one.
 Usage: reading_test.py [pages|fingers|lens|editor|other|calm]"""
-import os, sys, time
+import base64, io, os, sys, time, zipfile
 from playwright.sync_api import sync_playwright
 BASE, SHOTS = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788'), os.getenv('FOLIO_SHOTS', '/tmp')
 PICK = sys.argv[1:] or ['pages', 'fingers', 'lens', 'editor', 'other', 'calm']
@@ -20,6 +20,8 @@ def phone(browser, w=390, h=844, **more):
 def open_(p, name):
     p.card(name).tap(); p.locator('#document-preview[open]').wait_for(); p.wait_for_function("reader.on&&!document.querySelector('.flying')"); p.still()
     if name.endswith('.pdf'): p.wait_for_function("document.querySelector('.reader-body .muted')||leaves.many>0&&document.querySelectorAll('.pdf-leaf').length===leaves.many"); p.still()  # The first page is there before the others: nobody can scroll yet. A damaged file has a sentence instead.
+def words(p, name):
+    data = p.evaluate("async n=>{const b=new Uint8Array(await (await localFile(n)).blob.arrayBuffer());let s='';for(const c of b)s+=String.fromCharCode(c);return btoa(s)}", name); return zipfile.ZipFile(io.BytesIO(base64.b64decode(data))).read('word/document.xml').decode()
 def closed(p): p.wait_for_function("!document.querySelector('#document-preview').open"); p.still()
 def clean(p):
     left = p.evaluate("[document.querySelectorAll('.flyer').length,content.style.transform,[...document.querySelectorAll('.paper')].filter(n=>n.style.visibility).length,document.querySelector('.pwa-bottom').parentNode===lens.home,lens.state.name]"); assert left == [0, '', 0, True, 'menu'], left; assert not p.errors, p.errors
@@ -75,7 +77,12 @@ def lens(browser):
 def editor(browser):
     """From the paper into the Office editor: something is on the screen all the time."""
     ctx, p = phone(browser); open_(p, 'Letter.docx'); p.wait_for_function("document.querySelector('.reader-body')"); p.locator('.scan-key').tap(); d = p.locator('.office-editor[open]'); d.wait_for(); assert d.locator('.office-wait .paper').count() == 1 and p.evaluate("getComputedStyle(document.querySelector('.office-editor')).animationName") == 'none'; p.screenshot(path=SHOTS + '/reading-editor.png'); assert not p.evaluate("document.querySelector('#document-preview').open")
-    p.locator('.office-editor[data-opened]').wait_for(timeout=90000); p.locator('.office-wait').wait_for(state='detached'); ok('the paper stays until the editor shows the document'); p.locator('.office-editor .back-button').tap(); d.wait_for(state='detached', timeout=20000); p.still(); clean(p); ctx.close()
+    p.locator('.office-editor[data-opened]').wait_for(timeout=90000); p.locator('.office-wait').wait_for(state='detached'); ok('the paper stays until the editor shows the document')
+    # Whoever tapped Edit doesn't have to tap it a second time.
+    bar = p.locator('.office-bar'); bar.get_by_role('button', name='Insert', exact=True).wait_for(); assert bar.get_by_role('button', name='Edit', exact=True).count() == 0 and not p.evaluate("document.querySelector('.office-editor').hasAttribute('data-reading')")
+    p.wait_for_timeout(1200); p.touchscreen.tap(180, 300); p.keyboard.type('One tap'); p.locator('.office-editor .back-button').tap(); d.wait_for(state='detached', timeout=20000); p.still(); clean(p)
+    assert 'One tap' in words(p, 'Letter.docx'); ok('one tap on Edit is enough to write')
+    p.evaluate("fileSheet(state.files.find(f=>f.name==='Letter.docx'))"); p.get_by_role('dialog', name='Actions').get_by_role('button', name='Edit').first.tap(); p.locator('.office-bar').get_by_role('button', name='Insert', exact=True).wait_for(timeout=90000); ok('the same from the menu of a file'); ctx.close()
 def other(browser):
     """Pictures, text, damaged and unknown files, a list drawn anew, and a computer."""
     ctx, p = phone(browser); open_(p, 'Photo.png'); p.wait_for_function("document.querySelector('.pdf-leaf img.image-preview')"); r = p.locator('.pdf-leaf').bounding_box(); assert abs(r['width'] / r['height'] - 600 / 900) < .02 and r['y'] > 50; p.evaluate("closePreview()"); closed(p); clean(p)

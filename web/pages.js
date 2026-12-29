@@ -33,7 +33,7 @@ function fitting(f){
  const ext=extension(f);
  if(ext==='pdf')return [toolLine('edit-pdf','Edit'),toolLine('compress-pdf','Smaller'),toolLine('sign-pdf','Sign'),toolLine('merge-pdf','Merge'),toolLine('organize-pdf','Pages'),toolLine('from-pdf','Convert'),toolLine('protect-pdf','Protect'),toolLine('ocr-pdf','Text')];
  if(IMAGE_TYPES.has(ext))return [{ico:'person',label:'ID photo',name:'Official photo',note:'Passport and visa sizes',run:openOfficialPhoto},{ico:'image',label:'Edit',name:'Edit photo',note:'Crop, light and size',run:f=>openPhotoEditor(f)},{ico:'layers',label:'Background',name:'Change background',note:'Clear, coloured or blurred',run:f=>openPhotoEditor(f,'background')},toolLine('image-to-pdf','To PDF')];
- const list=[];if(canEditOffice(f))list.push({ico:'pen',label:'Edit',name:'Edit',note:'Word, Excel and PowerPoint files',run:f=>openOfficeEditor(f)});
+ const list=[];if(canEditOffice(f))list.push({ico:'pen',label:'Edit',name:'Edit',note:'Word, Excel and PowerPoint files',run:f=>openOfficeEditor(f,'',null,true)});
  if(wayToPdf(f.name)||OWN_PAGE[ext])list.push(toolLine('to-pdf','To PDF'));return list
 }
 const shareFile=async f=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}};

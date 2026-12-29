@@ -1,4 +1,4 @@
-"""Release checks for the built site. Usage: launch_test.py [pages] [tools] [cloud] [sealed] [links] [advanced] [preview] [editing_desktop] [editing_phone] [look] [scan] [options] [phone] [excel] [everyday] [results] [unfinished] [convert] [choose] [asking] [modes]  (default: all)
+"""Release checks for the built site. Usage: launch_test.py [pages] [tools] [cloud] [sealed] [links] [advanced] [preview] [editing_desktop] [editing_phone] [look] [scan] [options] [phone] [excel] [everyday] [results] [unfinished] [convert] [choose] [asking] [extras] [modes]  (default: all)
 Set FOLIO_URL to `wrangler pages dev` output: the bundled Python server does not reproduce host redirects."""
 import math, urllib.request
 import base64, hashlib, io, json, os, re, sys, time
@@ -7,7 +7,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 BASE = os.getenv('FOLIO_URL', 'http://127.0.0.1:8788')
 SHOTS = os.getenv('FOLIO_SHOTS', '/tmp')
-PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'back', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'opening', 'results', 'unfinished', 'convert', 'choose', 'asking', 'modes']
+PICK = sys.argv[1:] or ['pages', 'tools', 'cloud', 'sealed', 'links', 'damaged', 'sync', 'report', 'back', 'advanced', 'preview', 'editing_desktop', 'editing_phone', 'look', 'scan', 'options', 'phone', 'excel', 'everyday', 'opening', 'results', 'unfinished', 'convert', 'choose', 'asking', 'extras', 'modes']
 def ok(what): print('ok ', what, flush=True)
 def b64(image, fmt='PNG', **kw):
     out = io.BytesIO(); image.save(out, fmt, **kw); return base64.b64encode(out.getvalue()).decode()
@@ -800,6 +800,13 @@ def convert(browser):
         for word in ('Exception', 'ErrorEvent', 'null'):
             if word in page.errors: page.errors.remove(word)
     assert not page.errors, page.errors; ctx.close()
+def extras(browser):
+    """Extra tools: every entry has the same parts in the same order, and downloading and removing work."""
+    ctx = browser.new_context(viewport={'width': 360, 'height': 740}, is_mobile=True, has_touch=True); page = open_app(ctx); page.evaluate("show('modules')"); rows = page.locator('.extra-row'); rows.nth(5).wait_for()
+    said = rows.evaluate_all("l=>l.map(r=>[r.querySelector('strong').textContent,r.querySelector('p').textContent,r.querySelector('small')?.textContent||''])"); assert len(said) == 6 and all(re.fullmatch(r'[A-Z][^·]*\.', does) for _, does, _ in said), said
+    assert all(re.fullmatch(r'[\d.]+ MB', low) for _, _, low in said[:4]), said; assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"); ok('every entry has a name, one sentence and its size')
+    page.get_by_role('button', name='Download Photo tools').tap(); page.get_by_role('button', name='Download', exact=True).tap(); gone = page.get_by_role('button', name='Remove Photo tools'); gone.wait_for(timeout=60000); assert 'Ready' in rows.nth(3).inner_text()
+    gone.tap(); page.get_by_role('button', name='Remove', exact=True).tap(); page.get_by_role('button', name='Download Photo tools').wait_for(); ok('a tool can be downloaded and removed'); page.get_by_role('button', name='Offline & install').tap(); page.wait_for_function("current==='connect'"); assert not page.errors, page.errors; ctx.close()
 def modes(browser):
     """Edit PDF: changing between Mark up and Change text asks nothing and takes the changes along, also text that is still being typed."""
     ctx = browser.new_context(viewport={'width': 1280, 'height': 800}); page = open_app(ctx); asked = []; page.on('dialog', lambda d: (asked.append(d.message), d.accept())); frame = page.frame_locator('#tool-frame')

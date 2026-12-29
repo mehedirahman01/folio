@@ -27,7 +27,8 @@ function officeFileWhole(data,ext){
  return names.has('[Content_Types].xml')&&names.has(main)
 }
 /* `cover` is the paper that lies on the screen already; it stays until the editor shows the document. */
-async function openOfficeEditor(file,isNew='',cover=null){
+/* write: the person tapped Edit, so a Word file opens for writing and not for reading. */
+async function openOfficeEditor(file,isNew='',cover=null,write=false){
  const c=await catalog();if(!c.packs.editor){toast('The Office editor is not part of this copy of Folio.');return}
  if(document.querySelector('.office-editor'))return;
  const ext=isNew||extension(file),d=el('dialog','office-editor'),head=el('header'),status=el('span','muted'),name=el('strong','',file.name),frame=el('iframe'),wait=/** @type {any} */(el('div','office-wait'));
@@ -65,7 +66,7 @@ async function openOfficeEditor(file,isNew='',cover=null){
   else if(type==='document:error'){const error=Error(payload.message||'The editor could not open this file.');if(!opened){wait.replaceChildren(el('p','',error.message),button('Close',()=>shut(true),'primary'))}answer(id,false,error)}
  };
  /* The file counts as opened before the editor takes commands, on a slow phone by more than 15 seconds. Giving up would leave the computer's screen there. */
- function addBar(){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,!!isNew);if(bar){d.append(bar);whenShown()}else setTimeout(addBar,250)}
+ function addBar(){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,write||!!isNew);if(bar){d.append(bar);whenShown()}else setTimeout(addBar,250)}
  /* The editor calls itself open before it shows the document, and for a moment it is still the computer's screen. The paper stays until both are over. */
  function uncover(){if(wait.isConnected&&!wait.leaving){wait.leaving=true;wait.animate({opacity:[1,0]},{duration:calm.matches?1:220,fill:'forwards'}).finished.finally(()=>wait.remove())}}
  function whenShown(tries=0){if(closed||!cover)return;const busy=[...frames(frame.contentWindow)].some(w=>{try{return [...w.document.querySelectorAll('.asc-loadmask,.loadmask,#loading-mask')].some(n=>n.checkVisibility())}catch{return false}});if(busy&&tries<80)setTimeout(()=>whenShown(tries+1),200);else setTimeout(uncover,150)}

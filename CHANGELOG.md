@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.21
+
+Word, Excel and PowerPoint on phones have one bar with five buttons, and nothing is hidden in the menus of a computer.
+
+- Phones: Edit opens a Word file for writing at once. Before, it asked for a second tap.
+- Extra tools has one style of words, sizes and buttons.
+- Phones: Word, Excel and PowerPoint have five buttons with words. The first and the last always stay, the three between them follow what you touch. The menus of a computer are gone there.
+- Phones: More finds every tool by its name or by another word, and shows the ones used last first.
+- Phones, all three: comments with answers. Word: tracked changes, paper, margins, columns, top and bottom of the page, footnotes and a list of contents. Excel: charts, size of cells and the page for printing. PowerPoint: notes, background, transitions and slide numbers.
+
 ## 1.20
 
 Documents open out of their picture, and one floating bar holds the menu and the tools of a file.

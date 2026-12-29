@@ -83,7 +83,7 @@ async function openPreview(f){
  actions.append(el('h3','','Suggested actions'));
  for(const id of relevant(f)){const t=tools.find(t=>t[0]===id);if(t){const b=button(t[1],()=>runSuggested(id,f),'secondary');b.prepend(icon(t[3]));actions.append(b)}}
  if(IMAGE_TYPES.has(ext))actions.append(button('Edit photo',()=>{closePreview();openPhotoEditor(f)},'primary'),button('Official photo',()=>{closePreview();openOfficialPhoto(f)},'secondary'));
- if(OFFICE_TYPES.has(ext)){actions.append(button('Edit',()=>{closePreview();openOfficeEditor(f)},'primary'));const optional=el('div','optional-office-actions');actions.append(optional);attachOfficeActions(f,gen,optional)}
+ if(OFFICE_TYPES.has(ext)){actions.append(button('Edit',()=>{closePreview();openOfficeEditor(f,'',null,true)},'primary'));const optional=el('div','optional-office-actions');actions.append(optional);attachOfficeActions(f,gen,optional)}
  actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),...(f.versions?[button('Earlier versions',()=>{closePreview();versionSheet(f)})]:[]),button('Move to trash',()=>{closePreview();trashFile(f)},'secondary danger'));
  }
  if(!small)d.showModal();if(matchMedia('(hover:none)').matches)$('#preview-close').blur(); // An iPhone draws the keyboard's ring around it.

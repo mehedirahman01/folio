@@ -162,7 +162,7 @@ const reader=(()=>{
  async function toEditor(f){
   const me=on;if(!me)return;halt();stage.scrollTop=0;const leaf=me.stack.querySelector('.pdf-leaf'),r=(me.body?(me.stack.classList.remove('away'),leaf):leaf).getBoundingClientRect(),copy=paper(f);me.body&&(me.body.style.opacity='0');
   const old=leaf.querySelector('.paper');if(old)copy.replaceChildren(...[...old.childNodes].map(n=>n.cloneNode(true)));copy.style.cssText+='position:absolute;left:'+r.left+'px;top:'+r.top+'px;width:'+r.width+'px;height:'+r.height+'px;aspect-ratio:auto';
-  await openOfficeEditor(f,'',copy);if(document.querySelector('.office-editor')){if(on===me){on=null;flight=[];shutNow.call(d);d.classList.remove('is-reader','reading');stage.replaceChildren();content.style.transform='';show();lens.host(lens.home);lens.look(lens.MENU,true)}}else if(on===me)stay()
+  await openOfficeEditor(f,'',copy,true);if(document.querySelector('.office-editor')){if(on===me){on=null;flight=[];shutNow.call(d);d.classList.remove('is-reader','reading');stage.replaceChildren();content.style.transform='';show();lens.host(lens.home);lens.look(lens.MENU,true)}}else if(on===me)stay()
  }
  /* ---- fingers ---- */
  const inner=(t,dy)=>{for(let n=t;n&&n!==stage;n=n.parentElement)if(n.scrollHeight>n.clientHeight+1&&/auto|scroll/.test(getComputedStyle(n).overflowY)&&(dy>0?n.scrollTop>0:true))return true;return false};

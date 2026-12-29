@@ -2,6 +2,17 @@
 
 Newest version first.
 
+## Added in v1.21, Office on phones with five buttons
+
+| Test | What was tried | Result |
+|---|---|---|
+| `reading_test.py editor`, Chromium with an iPhone's name and touch | One tap on Edit, then the file can be written in | Pass |
+| `office_editor_test.py`, Chromium at 360 px by touch | The five buttons in Word, Excel and PowerPoint, the search under More, comments, tracked changes, paper, charts, notes and transitions, each checked in the saved file | Pass |
+| `webkit_office_test.py`, WebKitGTK | The five buttons, writing and saving in all three | Pass |
+| By eye at 390 px in Chromium, light and dark | The Office bar and its panels, the page Extra tools | Looked right |
+
+Not tried on a real iPhone.
+
 ## Added in v1.20, opening documents and the floating bar
 
 | Test | What was tried | Result |
