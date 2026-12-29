@@ -8,7 +8,21 @@ function openSheet(label,...nodes){
  let from=null,by=0;grab.onpointerdown=e=>{if(e.target.closest('button')||!phone.matches)return;from=e.clientY;by=0;grab.setPointerCapture(e.pointerId);d.style.transition='none'};
  grab.onpointermove=e=>{if(from===null)return;by=Math.max(0,e.clientY-from);d.style.transform='translateY('+by+'px)'};
  grab.onpointerup=grab.onpointercancel=()=>{if(from===null)return;from=null;d.style.transition='';if(by>90){d.style.transform='translateY(100%)';setTimeout(()=>d.close(),180)}else d.style.transform=''};
- document.body.append(d);d.showModal();shut.blur();return d
+ document.body.append(d);d.showModal();shut.blur();lens.grow(d);return d
+}
+/* Folio's own questions, in place of the browser's boxes. The answer comes back as a promise: the choice that was tapped, or null when the panel was closed without one.
+   A choice that loses something is red and never the one the Enter key takes. */
+function askChoice(title,text,choices,field=null){return new Promise(done=>{
+ let answer=null;const note=el('p','muted',text),nodes=choices.map(([value,label,kind='secondary'])=>button(label,()=>{answer=value;d.close()},kind));if(field)nodes.unshift(field);
+ const d=openSheet(title,note,...nodes);note.id='ask-note';d.setAttribute('aria-describedby','ask-note');d.classList.add('ask-sheet');d.addEventListener('close',()=>done(answer));
+ (field||nodes[choices.findIndex(c=>c[2]==='danger')<0?0:nodes.length-1]).focus({preventScroll:true})})}
+const askFirst=(title,text,yes,losing=false,no='Cancel')=>askChoice(title,text,[[true,yes,losing?'danger':'primary'],[null,no]]);
+/* One line of text. `wrong` may answer with what has to be changed. */
+async function askText(title,text,yes,{type='text',label=title,value='',wrong=v=>v?'':'Enter something first.'}={}){
+ const input=el('input','ask-text'),hint=el('p','ask-wrong'),box=el('div');input.type=type;input.value=value;input.setAttribute('aria-label',label);input.autocomplete='off';hint.setAttribute('role','alert');box.append(input,hint);box.focus=o=>input.focus(o);
+ const go=e=>{const bad=wrong(type==='password'?input.value:input.value.trim());if(!bad)return true;e.stopImmediatePropagation();hint.textContent=bad;input.focus();return false};
+ const answer=askChoice(title,text,[[true,yes,'primary'],[null,'Cancel']],box),main=box.nextElementSibling;main.addEventListener('click',e=>go(e),true);input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();main.click()}};
+ return await answer?type==='password'?input.value:input.value.trim():null
 }
 function lineRow(ico,label,note,run){const b=button('',run,'line-row'),text=el('span');text.append(el('strong','',label));if(note)text.append(el('small','muted',note));b.append(icon(ico),text,icon('next','ic go'));return b}
 /* Runs an action after closing the panel it sits in. */
@@ -44,6 +58,7 @@ function fileSheet(f){
  const work=el('div','line-list'),keep=el('div','line-list');for(const t of fitting(f))work.append(lineRow(t.ico,t.name,t.note,act(t.run)));
  keep.append(lineRow('share','Share','Apps, Drive link or another Folio user',act(shareFile)),lineRow('download','Download','',act(downloadFile)),lineRow('star',favs.has(f.path)?'Remove from favorites':'Add to favorites','',act(toggleFavourite)),
   lineRow('pen','Rename','',act(f=>managePrompt(f,'rename'))),lineRow('folder','Move to folder','',act(f=>managePrompt(f,'move'))),lineRow('layers','Duplicate','',act(f=>manageFile(f,'duplicate'))),...(f.versions?[lineRow('undo','Earlier versions','Go back to before your changes',act(versionSheet))]:[]),...(state.sync?[lineRow(PLACES[f.place||'synced'][0],'Where to keep it',PLACES[f.place||'synced'][1],act(placeSheet))]:[]),lineRow('trash','Delete',state.sync&&f.place!=='device'?'Goes to the trash, on all devices':'Goes to the trash first',act(trashFile)));
+ if(reader.shows(f))keep.prepend(lineRow('eye','Pages and size','Go to a page, larger or smaller',fromSheet(()=>reader.pagesSheet())));
  openSheet('Actions',head,...(work.childElementCount?[work]:[]),el('h3','','File'),keep)
 }
 /* The original and the version before the last editing. */
@@ -55,7 +70,7 @@ async function versionSheet(f){
 function actionCircles(f,last){
  const box=el('div','acts'),add=(ico,label,run)=>{const b=button('',run,''),c=el('span');c.append(icon(ico));b.append(c,label);box.append(b)},fits=fitting(f).slice(0,3);
  for(const t of fits)add(t.ico,t.label,()=>{closePreview();t.run(f)});
- if(fits.length<3)add('share','Share',()=>shareFile(f));if(fits.length<2)add('download','Download',()=>downloadFile(f));if(!fits.length)add('eye','Open',()=>openPreview(f));
+ if(fits.length<3)add('share','Share',()=>shareFile(f));if(fits.length<2)add('download','Download',()=>downloadFile(f));if(!fits.length)add('eye','Open',()=>openFile(f));
  add('more','More',last||(()=>fileSheet(f)));return box
 }
 /* One line, shortened before the ending so the file type stays visible. */
@@ -65,7 +80,11 @@ function fileDay(f){
  return days===0?'Today':days===1?'Yesterday':d.toLocaleDateString('en-GB',{day:'numeric',month:'long',...(d.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})})
 }
 /* A page title with its buttons beside it. */
-function pageTitle(name,...actions){const top=el('div','page-top');top.append(el('h1','heading',name),...actions);content.append(top)}
+function pageTitle(name,...actions){const top=el('div','page-top');top.append(el('h1','heading',name),...actions,accountButton());content.append(top)}
+/* Account and settings, at the top right of every page of the menu. It carries the first letter of the name once somebody is signed in. */
+let accountName='';
+function accountButton(){const b=roundButton('user','Account and settings',()=>show('account'));b.classList.add('account-key');if(accountName)b.replaceChildren(accountName);return b}
+async function nameAccount(){const s=(await getMeta('session').catch(()=>null))?.session,h=s&&(await getMeta('handle').catch(()=>null))?.handle,now=(h||s?.user?.email||'').slice(0,1).toUpperCase();if(now===accountName)return;accountName=now;document.querySelectorAll('.account-key').forEach(b=>b.replaceWith(accountButton()))}
 function roundButton(ico,label,run){const b=button('',run,'round');b.append(icon(ico));b.setAttribute('aria-label',label);b.title=label;return b}
 /* Back is an arrow on a phone and an arrow with its word on a computer. */
 function backButton(run){const b=button('',run);b.classList.add('back-button');b.append(icon('back'),el('span','wide-only','Back'));b.setAttribute('aria-label','← Back');return b}
@@ -101,7 +120,7 @@ function drawHome(){
 /* The sheet in the middle is large, its neighbours step back. */
 function fillDeck(deck,under,files){
  deck.tabIndex=0;deck.setAttribute('aria-label','Recent files');let middle=-1,asked=0;
- const cards=files.map((f,i)=>{const b=button('',()=>{if(i===middle)openFile(f,b);else centre(i)},'deck-card');b.setAttribute('aria-label','Open '+f.name);b.append(paper(f));holdMenu(b,f);deck.append(b);return b});
+ const cards=files.map((f,i)=>{const b=button('',()=>{if(i===middle)openFile(f,b);else centre(i)},'deck-card');b.setAttribute('aria-label','Open '+f.name);b.append(paper(f));b.dataset.file=f.path;holdMenu(b,f);deck.append(b);return b});
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,place=i=>cards[i].offsetLeft-deck.offsetLeft+cards[i].offsetWidth/2-deck.clientWidth/2,centre=i=>deck.scrollTo({left:place(i),behavior:calm?'auto':'smooth'});
  const settle=()=>{
   asked=0;if(!deck.isConnected)return;const c=deck.scrollLeft+deck.clientWidth/2;let best=0,near=1e9;
@@ -134,7 +153,7 @@ function drawFiles(){
 }
 function filesSheet(){
  const pick=(label,value,options,change)=>{const s=el('div','segmented wide');s.setAttribute('role','group');s.setAttribute('aria-label',label);for(const [v,text] of options){const b=button(text,()=>{change(v);[...s.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));render()},'');b.setAttribute('aria-pressed',String(v===value));s.append(b)}return s};
- const rows=el('div','line-list');rows.append(lineRow('folder','New folder',folder?'Inside '+folder:'',fromSheet(async()=>{const name=prompt('Folder name');if(!name)return;if(/[\\/]/.test(name))return toast('Use a single folder name');try{await request('/workspace-api/folder?path='+encodeURIComponent((folder?folder+'/':'')+name));await refresh()}catch(e){toast(e.message)}})),
+ const rows=el('div','line-list');rows.append(lineRow('folder','New folder',folder?'Inside '+folder:'',fromSheet(async()=>{const name=await askText('New folder',folder?'Inside “'+folder+'”.':'In your files.','Create',{label:'Folder name',wrong:v=>!v?'Enter a name first.':/[\\/]/.test(v)?'A name cannot contain / or \\.':''});if(!name)return;try{await request('/workspace-api/folder?path='+encodeURIComponent((folder?folder+'/':'')+name));await refresh()}catch(e){toast(e.message)}})),
   ...(folder&&state.sync?[lineRow('cloud','Where to keep this folder',folder.split('/').pop(),fromSheet(()=>placeSheet(folder)))]:[]),
   lineRow('star','Favorites only',onlyFavorites?'On':'Off',fromSheet(()=>{onlyFavorites=!onlyFavorites;render()})),lineRow('trash','Trash','Restore deleted files',fromSheet(showTrash)));
  openSheet('Files',el('h3','','Sort by'),pick('Sort by',sortBy,[['recent','Newest'],['name','Name'],['size','Size']],v=>sortBy=v),el('h3','','Show as'),pick('Show as',docView,[['grid','Pages'],['list','List']],v=>{docView=v;localStorage.setItem('folio-doc-view',v)}),rows)
@@ -143,9 +162,9 @@ function emptyFiles(box){const d=el('div','empty');d.append(icon('folder'),el('h
 function fileList(files,box=content){
  if(!files.length){emptyFiles(box);return}
  if(docView==='grid'){
-  const shelf=el('div','shelf');for(const f of files){const item=el('div','shelf-item'),open=button('',()=>openFile(f,open),'shelf-open'),hold=el('span','shelf-hold'),dots=button('',()=>fileSheet(f),'round bare');hold.append(paper(f));if(favs.has(f.path))hold.append(el('i','shelf-star','★'));const where=placeMark(f);if(where)hold.append(where);open.append(hold,el('span','two-lines',f.name),el('small','muted',fileDay(f)));open.setAttribute('aria-label','Open '+f.name);dots.append(icon('more'));dots.setAttribute('aria-label','Actions for '+f.name);holdMenu(open,f);item.append(open,dots);shelf.append(item)}box.append(shelf);return
+  const shelf=el('div','shelf');for(const f of files){const item=el('div','shelf-item'),open=button('',()=>openFile(f,open),'shelf-open'),hold=el('span','shelf-hold'),dots=button('',()=>fileSheet(f),'round bare');open.dataset.file=f.path;hold.append(paper(f));if(favs.has(f.path))hold.append(el('i','shelf-star','★'));const where=placeMark(f);if(where)hold.append(where);open.append(hold,el('span','two-lines',f.name),el('small','muted',fileDay(f)));open.setAttribute('aria-label','Open '+f.name);dots.append(icon('more'));dots.setAttribute('aria-label','Actions for '+f.name);holdMenu(open,f);item.append(open,dots);shelf.append(item)}box.append(shelf);return
  }
- const list=el('div','file-lines');for(const f of files){const row=el('div','file-line'),open=button('',()=>openFile(f,open),'file-line-open'),mini=el('span','mini'),text=el('span');mini.append(paper(f));const where=placeMark(f);text.append(el('strong','',f.name),el('small','muted',(where?where.title+' · ':'')+(f.path.includes('/')?f.path.split('/').slice(0,-1).join('/')+' · ':'')+fileDay(f)+' · '+size(f.size)));open.append(mini,text);open.setAttribute('aria-label','Open '+f.name);const bin=roundButton('trash','Delete '+f.name,()=>trashFile(f)),dots=roundButton('more','Actions for '+f.name,()=>fileSheet(f));for(const b of [bin,dots])b.classList.add('bare');holdMenu(open,f);row.append(open,bin,dots);list.append(row)}box.append(list)
+ const list=el('div','file-lines');for(const f of files){const row=el('div','file-line'),open=button('',()=>openFile(f,open),'file-line-open'),mini=el('span','mini'),text=el('span');mini.append(paper(f));open.dataset.file=f.path;const where=placeMark(f);text.append(el('strong','',f.name),el('small','muted',(where?where.title+' · ':'')+(f.path.includes('/')?f.path.split('/').slice(0,-1).join('/')+' · ':'')+fileDay(f)+' · '+size(f.size)));open.append(mini,text);open.setAttribute('aria-label','Open '+f.name);const bin=roundButton('trash','Delete '+f.name,()=>trashFile(f)),dots=roundButton('more','Actions for '+f.name,()=>fileSheet(f));for(const b of [bin,dots])b.classList.add('bare');holdMenu(open,f);row.append(open,bin,dots);list.append(row)}box.append(list)
 }
 /* ---- Tools ---- */
 /* Related tools share one entry; it opens a panel with a short list. */
@@ -197,11 +216,12 @@ function travel(change,before,after){
  const v=moving=document.startViewTransition(async()=>{if(before)before.style.viewTransitionName='';await change();arrived=after();if(arrived)arrived.style.viewTransitionName='doc'});
  v.ready.catch(()=>{});v.updateCallbackDone.catch(()=>{});v.finished.catch(()=>{}).finally(()=>{if(arrived)arrived.style.viewTransitionName='';if(moving===v)moving=null})
 }
-function openFile(f,box){
- openedFrom=box;const from=sheetIn(box);if(!mayMove()||!inView(from)){openPreview(f);return}
- travel(async()=>{previewDialog().dataset.moved='';openPreview(f);await Promise.race([coverFor(f).then(()=>new Promise(r=>setTimeout(r,30))),new Promise(r=>setTimeout(r,160))])},from,()=>document.querySelector('#preview-stage .stage-paper,#preview-stage canvas'))
+function openFile(f,box=null){
+ openedFrom=box;const from=sheetIn(box);if(phone.matches||!mayMove()||!inView(from)){openPreview(f);return}
+ travel(async()=>{previewDialog().dataset.moved='';openPreview(f);await Promise.race([coverFor(f).then(()=>new Promise(r=>setTimeout(r,30))),new Promise(r=>setTimeout(r,160))])},from,()=>document.querySelector('#preview-stage :is(.stage-paper,.pdf-leaf)'))
 }
 function leaveFile(){
- const back=sheetIn(openedFrom),from=document.querySelector('#preview-stage :is(.stage-paper,canvas,.image-preview)');openedFrom=null;
+ if(reader.on)return reader.leave();
+ const back=sheetIn(openedFrom),from=document.querySelector('#preview-stage :is(.stage-paper,.pdf-leaf,.image-preview)');openedFrom=null;
  if(!mayMove()||!inView(back)||!from){closePreview();return}travel(()=>closePreview(),from,()=>back)
 }

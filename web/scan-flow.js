@@ -57,7 +57,7 @@ const scanFlow=(()=>{
   const p=el('div','drop');p.append(el('h3','','Turn paper into a PDF'),el('p','','Take a photo of each page. Folio finds the edges, straightens the page and removes shadows.'),button('Take a photo',camera,'primary'),' ',button('Choose photos',library));root.append(p);
  }
  function drawPages(){
-  const head=el('div','scan-head');head.append(backButton(()=>show('home')),el('strong','',pages.length+(pages.length===1?' page':' pages')),steps().box,button('Start new',()=>{if(confirm('Delete this unfinished scan?')){clear();result=null;render()}},'text-button'));root.append(head);
+  const head=el('div','scan-head');head.append(backButton(()=>show('home')),el('strong','',pages.length+(pages.length===1?' page':' pages')),steps().box,button('Start new',async()=>{if(await askFirst('Start a new scan?','The pages you have scanned here are deleted.','Delete and start new',true)){clear();result=null;render()}},'text-button'));root.append(head);
   const grid=el('div','scan-grid');pages.forEach((p,i)=>{
    const card=el('div','scan-card'),tile=button('',()=>{editing=p;cropping=false;result=null;render()},'scan-thumb');tile.setAttribute('aria-label','Edit page '+(i+1));const img=el('img');img.alt='';tile.append(img);thumb(p).then(u=>img.src=u,()=>tile.append(el('span','muted','No preview')));
    const row=el('div','scan-card-row'),move=(label,by,text)=>{const b=button(label,()=>{pages.splice(i+by,0,...pages.splice(i,1));result=null;saveDraft();render()},'secondary');b.setAttribute('aria-label',text+' page '+(i+1));b.disabled=i+by<0||i+by>=pages.length;return b};

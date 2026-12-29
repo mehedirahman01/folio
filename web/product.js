@@ -13,7 +13,7 @@ function drawShare(){
  panel.append(field('Action',mode),field('File or destination',choices),field('Your local network address',address),el('p','muted','Only use trusted private Wi-Fi. HTTP is not encrypted. Anyone with the one-time link can transfer one file before it expires (10 minutes). The main document library is never exposed. Do not forward the transfer port.'),start,linkPanel);
  async function begin(){
   if(mode.value==='send'&&!choices.value)return toast('Select a document');
-  if(!confirm('Start a temporary, unencrypted transfer on this private network?'))return;
+  if(!await askFirst('Start the transfer?','It is not encrypted. Use it only in a network you trust, such as at home.','Start'))return;
   start.disabled=true;try{const q=new URLSearchParams({mode:mode.value,address:address.value.trim(),path:choices.value});transfer=await request('/workspace-api/share?'+q);display(transfer)}catch(e){toast(e.message)}finally{start.disabled=false}
  }
  function display(t){

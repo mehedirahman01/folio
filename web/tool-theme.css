@@ -1,7 +1,7 @@
 /* Folio's look for the bundled BentoPDF tool pages. Page canvases and engine behaviour are untouched.
    Upstream credit, license and source links are in Offline & install > About Folio. */
-:root{color-scheme:dark;--f-bg:#0c0c0e;--f-panel:#1b1b1f;--f-raise:#29292f;--f-line:#303037;--f-ink:#f5f5f6;--f-muted:#a2a2ac;--f-accent:#ff8067;--f-primary:#c93a22;--f-primary-ink:#fff;--f-note:#26262b}
-.folio-light{color-scheme:light;--f-bg:#ebebee;--f-panel:#fff;--f-raise:#f1f1f3;--f-line:#e0e0e4;--f-ink:#131316;--f-muted:#5e5e68;--f-accent:#b8321c;--f-primary:#c93a22;--f-primary-ink:#fff;--f-note:#f1f1f3}
+:root{color-scheme:dark;--f-bg:#111113;--f-panel:#1c1b1d;--f-raise:#2a292b;--f-line:#333134;--f-ink:#f4f2f0;--f-muted:#aaa5a1;--f-accent:#ff8067;--f-primary:#c93a22;--f-primary-ink:#fff;--f-note:#272628}
+.folio-light{color-scheme:light;--f-bg:#edecea;--f-panel:#fff;--f-raise:#f3f2f0;--f-line:#e2e0dd;--f-ink:#1a1817;--f-muted:#625d59;--f-accent:#b3301a;--f-primary:#c0341d;--f-primary-ink:#fff;--f-note:#f3f2f0}
 html body{font-family:-apple-system,BlinkMacSystemFont,Inter,"Segoe UI",sans-serif!important;background:var(--f-bg)!important;color:var(--f-ink)}
 /* Folio already shows the title, a back button and navigation around the tool. */
 .folio-embedded :is(nav[data-simple-nav],[id^=back-to-tools],#app #back-btn,[data-bentopdf-breadcrumb],body>footer),.folio-embedded #tool-uploader>h1,#tool-landing,[data-bentopdf-breadcrumb]{display:none!important}

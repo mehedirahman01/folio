@@ -3,7 +3,7 @@ const EXTRA_PACKS={
  'deskew-pdf':{id:'advanced',name:'Advanced PDF engine',desc:'Straightens scans, turns PDFs into Word and reads e-books'}
 };
 async function extraStatus(id){const r=await fetch('/workspace-api/'+id+'-pack',{cache:'no-store'});if(!r.ok)throw Error('Module status unavailable');return r.json()}
-async function extraInstall(id){if(!confirm('Download this optional processing module into Folio? No separate app will be installed.'))throw Error('Download cancelled');return request('/workspace-api/'+id+'-pack?action=install')}
+async function extraInstall(id){if(!await askFirst('Download this tool?','It is kept in Folio on this device and then works without internet. No other app is installed.','Download'))throw Error('Download cancelled');return request('/workspace-api/'+id+'-pack?action=install')}
 let muPromise;
 async function muEngine(){
  if(!(await extraStatus('advanced')).installed)throw Error('Download the advanced PDF module first.');

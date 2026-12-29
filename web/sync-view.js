@@ -55,7 +55,7 @@ function placeSheet(target){
  const inside=isFolder?state.files.filter(f=>f.path.startsWith(target+'/')):[target],inDrive=inside.filter(f=>f.place!=='device').length;
  for(const [place,[ico,label,note]] of Object.entries(PLACES)){
   const row=lineRow(ico,label,note,fromSheet(async()=>{
-   if(place===now)return;if(place==='device'&&inDrive&&!confirm((isFolder?'Keep “'+name+'” only on this device? '+countFiles(inDrive)+' will be':'Keep “'+name+'” only on this device? It will be')+' moved to the trash in Google Drive and on your other devices.'))return;
+   if(place===now)return;if(place==='device'&&inDrive&&!await askFirst('Keep only on this device?',(isFolder?countFiles(inDrive)+' in “'+name+'” will be':'“'+name+'” will be')+' moved to the trash in Google Drive and on your other devices.','Keep only here',true))return;
    if(place==='drive'&&!navigator.onLine){toast('Connect to the internet first.');return}
    try{await connectedCall('sync-place',isFolder?{folder:target,place}:{path:target.path,place});await refresh();toast(place==='drive'?'Moves to Drive as soon as it is safely stored there':place==='device'?'Kept only on this device':'Synced with all your devices',true)}catch(e){toast(e.message)}}));
   if(place===now){row.setAttribute('aria-current','true');row.lastChild.replaceWith(icon('check','ic go'))}rows.append(row)
@@ -83,7 +83,7 @@ function changeSyncMode(now,done){
 /* Files that are only in Drive cannot be opened once the connection is gone, so they are offered first. */
 async function beforeLeavingDrive(){
  const away=state.files.filter(f=>f.away);if(!away.length)return true;
- if(!confirm(countFiles(away.length)+(away.length===1?' is':' are')+' only in Google Drive ('+size(away.reduce((n,f)=>n+f.size,0))+'). Download '+(away.length===1?'it':'them')+' to this device first?'))return confirm('Continue without downloading? The files stay in your Google Drive, but Folio cannot open them until you connect again.');
+ const one=away.length===1,how=await askChoice('Download '+(one?'it':'them')+' first?',countFiles(away.length)+(one?' is':' are')+' only in Google Drive ('+size(away.reduce((n,f)=>n+f.size,0))+'). Without a download '+(one?'it stays':'they stay')+' in your Drive, but Folio cannot open '+(one?'it':'them')+' until you connect again.',[['fetch','Download first','primary'],['go','Continue without'],[null,'Cancel']]);if(how!=='fetch')return how==='go';
  toast('Downloading '+countFiles(away.length)+'…');await connectedCall('sync-fetch');await refresh();return true
 }
 /* The row on the backup page tells what is really the case. */

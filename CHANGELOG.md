@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.20
+
+Documents open out of their picture, and one floating bar holds the menu and the tools of a file.
+
+- Phones: a touched paper grows into the open document and goes back to its place when it is closed. It can be pulled down, pushed aside from the left edge, and caught on the way.
+- The pages of a PDF lie below each other and scroll, on computers too. On phones two fingers or a double tap make them larger, and the page number opens an overview of all pages.
+- Phones: one floating bar shows the menu, the tools of the open file or the page number, and its panels grow out of it. Under Account the bars can be made solid.
+- The menu on phones has four entries, Home, Files, Tools and Shared, and Scan. Account is the round button at the top.
+- Word, Excel and PowerPoint files on phones keep their picture in place until the editor is ready.
+- Text follows the size chosen on the device.
+- Questions appear in Folio's own panels, in plain words.
+- Extra tools say how much space their download takes.
+
 ## 1.19.1
 
 A security repair for certificates and PDF signatures.

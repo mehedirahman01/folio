@@ -12,7 +12,7 @@ function relevant(f){
  return [];
 }
 function runSuggested(id,f){closePreview();const t=tools.find(t=>t[0]===id);if(!t)return;if(f&&(extension(f)==='pdf'?!['image-to-pdf','to-pdf'].includes(toolTarget(id)):wayToPdf(f.name)&&['image-to-pdf','to-pdf'].includes(toolTarget(id)))){openFileTool(f,id,t[1]);return}openTool(id,t[1])}
-let docView='grid',trashMode=false,previewFile=null,pdfTask=null,pdfDoc=null,renderTask=null,pageNumber=1,zoomScale=1,previewGeneration=0,paintVersion=0,downloadedImage=null;
+let docView='grid',trashMode=false,previewFile=null,pdfTask=null,pdfDoc=null,renderTask=null,pageNumber=1,zoomScale=1,previewGeneration=0,downloadedImage=null;
 try{docView=localStorage.getItem('folio-doc-view')==='list'?'list':'grid'}catch{}
 let pdfPromise;
 function pdfModule(){return pdfPromise??=import('/pdfjs-viewer/pdf.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='/pdfjs-viewer/pdf.worker.mjs';return m})}
@@ -56,64 +56,50 @@ async function loadPdf(f){
  const data=new Uint8Array(await (await fileBlob(f)).arrayBuffer());
  const task=m.getDocument({data,...(f.password?{password:f.password}:{}),cMapUrl:'/pdfjs-viewer/cmaps/',cMapPacked:true,standardFontDataUrl:'/pdfjs-viewer/standard_fonts/',wasmUrl:'/pdfjs-viewer/wasm/',iccUrl:'/pdfjs-viewer/iccs/',isEvalSupported:false,enableXfa:false,disableFontFace:false});task.promise.catch(()=>{});return task; // Closed before it was read: no fault.
 }
-function cleanupPreview(){previewGeneration++;paintVersion++;if(renderTask){try{renderTask.cancel()}catch{}renderTask=null}if(pdfTask){pdfTask.destroy().catch(()=>{});pdfTask=null}pdfDoc=null;if(downloadedImage){URL.revokeObjectURL(downloadedImage);downloadedImage=null}previewFile=null}
-function closePreview(){const d=document.querySelector('#document-preview');if(d?.open)d.close()}
+function cleanupPreview(){previewGeneration++;if(renderTask){try{renderTask.cancel()}catch{}renderTask=null}if(pdfTask){pdfTask.destroy().catch(()=>{});pdfTask=null}pdfDoc=null;leaves.end();if(downloadedImage){URL.revokeObjectURL(downloadedImage);downloadedImage=null}previewFile=null}
+/* Something else follows, so the file doesn't return to its place first. */
+function closePreview(){const d=previewDialog();if(!d?.open)return;if(reader.on)reader.leave({},true);else d.close()}
 function previewDialog(){return document.querySelector('#document-preview')}
-async function paintPage(){
- const doc=pdfDoc, gen=previewGeneration, version=++paintVersion;if(!doc)return;
- if(renderTask){try{renderTask.cancel();await renderTask.promise}catch{}renderTask=null}
- try{
- const page=await doc.getPage(pageNumber);if(gen!==previewGeneration||version!==paintVersion)return;
- const viewport0=page.getViewport({scale:1}),stage=$('#preview-stage'),scale=Math.min(2,Math.max(.35,(stage.clientWidth-38)/viewport0.width))*zoomScale;
- const canvas=el('canvas','pdf-page'),viewport=sharpViewport(page,Math.min(3,scale),canvas),waiting=stage.querySelector('.stage-paper');if(!waiting)stage.replaceChildren(canvas);
- renderTask=page.render({canvasContext:canvas.getContext('2d'),viewport});await renderTask.promise;if(waiting&&gen===previewGeneration&&version===paintVersion)stage.replaceChildren(canvas);
- if(gen!==previewGeneration||version!==paintVersion)return;
- $('#page-readout').textContent=pageNumber+' / '+doc.numPages;$('#prev-page').disabled=pageNumber===1;$('#next-page').disabled=pageNumber===doc.numPages;$('#zoom-readout').textContent=Math.round(zoomScale*100)+'%';
- $('#preview-thumbs').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('selected',i+1===pageNumber));
- try{if(!previewFile.blob)localStorage.setItem('folio-page:'+previewFile.path,String(pageNumber))}catch{}
- }catch(e){if(gen===previewGeneration&&version===paintVersion&&e.name!=='RenderingCancelledException')$('#preview-stage').textContent='This page could not be displayed.'}
-}
-async function renderThumbs(doc,gen){
- const bar=$('#preview-thumbs');bar.replaceChildren();
- for(let n=1;n<=Math.min(doc.numPages,12);n++){
-   if(gen!==previewGeneration)return;const b=button('',()=>{pageNumber=n;paintPage()},'page-thumb');b.setAttribute('aria-label','Page '+n);
-   const cv=el('canvas');b.append(cv,el('span','',String(n)));bar.append(b);
-   try{const p=await doc.getPage(n);if(gen!==previewGeneration)return;const v=p.getViewport({scale:1});const vp=sharpViewport(p,76/v.width,cv);await p.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;b.classList.toggle('selected',n===pageNumber)}catch{}
- }
- if(doc.numPages>12&&gen===previewGeneration)bar.append(el('p','muted','First 12 pages'));
+/* What the preview shows in place of pages: text, a table or a message. */
+function stageShow(node){if(reader.on)reader.body(node);else $('#preview-stage').replaceChildren(node)}
+async function showPages(doc,gen){
+ pageNumber=previewFile?.blob?1:Math.max(1,Math.min(doc.numPages,Number(localStorage.getItem('folio-page:'+previewFile?.path))||1));$('#preview-controls').hidden=false;
+ const thumbs=$('#preview-thumbs');thumbs.replaceChildren();const first=leaves.lay(doc,pageNumber);await first;if(gen===previewGeneration&&!phone.matches)leaves.thumbs(thumbs,76,n=>leaves.go(n))
 }
 function showOfficePreview(data){
- const stage=$('#preview-stage'),body=el('div','office-preview');body.append(el('p','preview-note',data.note));
+ const body=el('div','office-preview');body.append(el('p','preview-note',data.note));
  for(const section of data.sections){const card=el('section','office-sheet');card.append(el('h3','',section.title));
   if(section.rows){const scroller=el('div','table-scroll'),table=el('table');section.rows.forEach((r,i)=>{const tr=el('tr');tr.append(el('th','',String(i+1)));r.forEach(v=>tr.append(el('td','',v)));table.append(tr)});scroller.append(table);card.append(scroller)}
   else{for(const text of section.lines||[])if(text)card.append(el('p','',text));if(!section.lines?.some(Boolean))card.append(el('p','muted','No text here.'))}body.append(card)
- }stage.replaceChildren(body);
+ }stageShow(body);
 }
 async function openPreview(f){
  if(previewDialog().open)closePreview();cleanupPreview();previewFile=f;const gen=previewGeneration,ext=extension(f),d=previewDialog();
  $('#preview-name').textContent=f.name;$('#preview-meta').textContent=(f.blob?'Not saved yet':f.path)+' · '+size(f.size);
- $('#preview-actions').replaceChildren();$('#preview-panel').replaceChildren();d.classList.toggle('is-file',!f.blob);if(!f.blob){const name=nameLine(f.name);name.classList.add('big');$('#preview-panel').append(name,el('span','muted',size(f.size)+', '+fileDay(f)),actionCircles(f))}
-$('#preview-thumbs').replaceChildren();$('#preview-controls').hidden=true;const wait=f.path&&!f.blob?paper(f):el('p','muted','Loading document…');if(!f.blob)wait.classList.add('stage-paper');$('#preview-stage').replaceChildren(wait);
+ $('#preview-actions').replaceChildren();d.classList.toggle('is-file',!f.blob);$('#preview-thumbs').replaceChildren();$('#preview-controls').hidden=true;const small=phone.matches,box=openedFrom;
+ if(small){openedFrom=null;reader.enter(f,box)}else{const wait=f.path&&!f.blob?paper(f):el('p','muted','Loading document…');if(!f.blob)wait.classList.add('stage-paper');$('#preview-stage').replaceChildren(wait)}
  const actions=$('#preview-actions');
- if(f.blob){for(const [label,fn,cls] of f.actions)actions.append(button(label,fn,cls))}else{
+ if(small){/* the lens has them */}else if(f.blob){for(const [label,fn,cls] of f.actions)actions.append(button(label,fn,cls))}else{
  actions.append(el('h3','','Suggested actions'));
  for(const id of relevant(f)){const t=tools.find(t=>t[0]===id);if(t){const b=button(t[1],()=>runSuggested(id,f),'secondary');b.prepend(icon(t[3]));actions.append(b)}}
  if(IMAGE_TYPES.has(ext))actions.append(button('Edit photo',()=>{closePreview();openPhotoEditor(f)},'primary'),button('Official photo',()=>{closePreview();openOfficialPhoto(f)},'secondary'));
  if(OFFICE_TYPES.has(ext)){actions.append(button('Edit',()=>{closePreview();openOfficeEditor(f)},'primary'));const optional=el('div','optional-office-actions');actions.append(optional);attachOfficeActions(f,gen,optional)}
- actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),...(f.versions?[button('Earlier versions',()=>{closePreview();versionSheet(f)})]:[]),button('Move to trash',()=>{if(confirm('Move “'+f.name+'” to Folio trash? It can be restored.'))manageFile(f,'trash')},'secondary danger'));
+ actions.append(el('h3','','Manage file'));actions.append(button('Share',async()=>{try{shareDocument(await fileBlob(f),f.name,f.path)}catch(e){toast(e.message)}},'secondary'),button('Download',()=>downloadFile(f)),button('Rename',()=>managePrompt(f,'rename')),button('Move to folder',()=>managePrompt(f,'move')),button('Duplicate',()=>manageFile(f,'duplicate')),...(f.versions?[button('Earlier versions',()=>{closePreview();versionSheet(f)})]:[]),button('Move to trash',()=>{closePreview();trashFile(f)},'secondary danger'));
  }
- d.showModal();if(matchMedia('(hover:none)').matches)$('#preview-close').blur(); // An iPhone draws the keyboard's ring around it.
+ if(!small)d.showModal();if(matchMedia('(hover:none)').matches)$('#preview-close').blur(); // An iPhone draws the keyboard's ring around it.
  try{
  if(ext==='pdf'){
-   const task=await loadPdf(f);if(gen!==previewGeneration){await task.destroy();return}pdfTask=task;task.onPassword=(update,reason)=>{const p=prompt(reason===2?'That password did not work. Try again:':'This PDF is protected. Enter its password:');if(p===null)update(Error('This PDF is protected. Open it again to enter the password.'));else update(p)};pdfDoc=await task.promise;if(gen!==previewGeneration)return;
-   pageNumber=f.blob?1:Math.max(1,Math.min(pdfDoc.numPages,Number(localStorage.getItem('folio-page:'+f.path))||1));zoomScale=1;$('#preview-controls').hidden=false;await paintPage();if(gen===previewGeneration)renderThumbs(pdfDoc,gen);return
+   const task=await loadPdf(f);if(gen!==previewGeneration){await task.destroy();return}pdfTask=task;task.onPassword=async(update,reason)=>{const p=await askText('This PDF is protected',reason===2?'That password did not work. Try again.':'Enter its password to open it.','Open',{type:'password',label:'Password'});if(p===null)update(Error('This PDF is protected. Open it again to enter the password.'));else update(p)};pdfDoc=await task.promise;if(gen!==previewGeneration)return;
+   await showPages(pdfDoc,gen);return
  }
- if(SHEET_TYPES.has(ext)){const book=await openWorkbook(await fileBlob(f));if(gen!==previewGeneration)return;await showWorkbook($('#preview-stage'),book);return}
+ if(SHEET_TYPES.has(ext)){const book=await openWorkbook(await fileBlob(f));if(gen!==previewGeneration)return;const table=reader.on?el('div'):$('#preview-stage');if(reader.on)await reader.body(table);await showWorkbook(table,book);return}
  if(OFFICE_PREVIEW_TYPES.has(ext)){const data=await browserOfficePreview({path:f.path,blob:await fileBlob(f)});await moving?.finished.catch(()=>{});if(gen!==previewGeneration)return;showOfficePreview(data);return}
- if(IMAGE_TYPES.has(ext)){const blob=await fileBlob(f);if(gen!==previewGeneration)return;downloadedImage=URL.createObjectURL(blob);const image=el('img','image-preview');image.alt=f.name;image.onerror=()=>{if(gen===previewGeneration)$('#preview-stage').replaceChildren(el('p','muted','This browser cannot show this image format. You can still download it.'))};image.src=downloadedImage;$('#preview-stage').replaceChildren(image);return}
- if(OFFICE_CONVERT_TYPES.has(ext)){$('#preview-stage').replaceChildren(el('p','muted','Folio cannot show .'+ext+' files directly. Turn it into a PDF to read it here.'));return}
- $('#preview-stage').replaceChildren(el('p','muted','Preview unavailable for this format. Download the file or open it in a compatible editor.'));
- }catch(e){if(gen===previewGeneration)$('#preview-stage').replaceChildren(el('p','muted',e.message||'Preview unavailable.'))}
+ if(IMAGE_TYPES.has(ext)){const blob=await fileBlob(f);if(gen!==previewGeneration)return;downloadedImage=URL.createObjectURL(blob);const image=el('img','image-preview');image.alt=f.name;image.src=downloadedImage;
+  try{await image.decode()}catch{if(gen===previewGeneration)stageShow(el('p','muted','This browser cannot show this image format. You can still download it.'));return}
+  if(gen!==previewGeneration)return;if(reader.on)leaves.picture(image,image.naturalWidth,image.naturalHeight);else $('#preview-stage').replaceChildren(image);return}
+ if(OFFICE_CONVERT_TYPES.has(ext)){stageShow(el('p','muted','Folio cannot show .'+ext+' files directly. Turn it into a PDF to read it here.'));return}
+ stageShow(el('p','muted','Preview unavailable for this format. Download the file or open it in a compatible editor.'));
+ }catch(e){if(gen===previewGeneration)stageShow(el('p','muted',e.message||'Preview unavailable.'))}
 }
 async function manageFile(f,action,dest=''){
  try{const data=await request('/workspace-api/manage?'+new URLSearchParams({action,path:f.path,dest}));
@@ -129,22 +115,22 @@ function managePrompt(f,mode){
  const d=$('#manage-dialog'),field=$('#manage-fields');field.replaceChildren();$('#manage-title').textContent=mode==='rename'?'Rename document':'Move document';
  let input;
  if(mode==='rename'){input=el('input');input.value=f.name;input.setAttribute('aria-label','New filename')}
- else{input=el('select');input.setAttribute('aria-label','Destination folder');for(const path of ['',...state.folders]){const opt=el('option','',path||'Library root');opt.value=path;input.append(opt)}input.value=f.path.split('/').slice(0,-1).join('/')}
- field.append(input);$('#manage-confirm').onclick=()=>{let value=input.value.trim();if(mode==='rename'&&(!value||/[\\/]/.test(value))){toast('Enter a single file name');return}if(mode==='rename'&&value.split('.').pop().toLowerCase()!==extension(f)&&!confirm('Changing the extension may make this document unreadable. Continue?'))return;
+ else{input=el('select');input.setAttribute('aria-label','Destination folder');for(const path of ['',...state.folders]){const opt=el('option','',path||'All files');opt.value=path;input.append(opt)}input.value=f.path.split('/').slice(0,-1).join('/')}
+ field.append(input);$('#manage-confirm').onclick=async()=>{let value=input.value.trim();if(mode==='rename'&&(!value||/[\\/]/.test(value))){toast('Enter a single file name');return}if(mode==='rename'&&value.split('.').pop().toLowerCase()!==extension(f)&&!await askFirst('Change the kind of file?','The ending “.'+extension(f)+'” tells other programs how to open it. With another ending it may not open any more.','Change it'))return;
  const dest=mode==='rename'?[...f.path.split('/').slice(0,-1),value].join('/'):[value,f.name].filter(Boolean).join('/');d.close();manageFile(f,'move',dest)};
  d.showModal();input.focus();if(mode==='rename')input.select();
 }
-async function purge(id,question){if(!confirm(question))return;try{await request('/workspace-api/manage?'+new URLSearchParams({action:'purge',id}));showTrash()}catch(e){toast(e.message)}}
+async function purge(id,question){if(!await askFirst('Delete for good?',question,'Delete',true))return;try{await request('/workspace-api/manage?'+new URLSearchParams({action:'purge',id}));showTrash()}catch(e){toast(e.message)}}
 async function showTrash(){
  trashMode=true;content.replaceChildren();title('Trash','Restore deleted documents, or delete them for good to free storage.');content.append(button('Back to documents',()=>{trashMode=false;render()},'secondary'));
  try{const r=await fetch('/workspace-api/trash');const items=await r.json();if(!trashMode||current!=='library'||filter)return;if(!r.ok)throw Error(items.error);const panel=el('div','panel trash-panel');
  if(!items.length)panel.append(el('p','muted','Trash is empty.'));
- else content.append(button('Empty trash',()=>purge('','Permanently delete all '+items.length+' document'+(items.length===1?'':'s')+' in the trash? This cannot be undone.'),'secondary danger'));
- for(const item of items){const row=el('div','file-row'),info=el('div','file-info');info.append(el('strong','',item.path),el('small','',size(item.size)));row.append(info,button('Restore',async()=>{try{const result=await request('/workspace-api/manage?'+new URLSearchParams({action:'restore',id:item.id}));toast('Restored '+result.path,true);await refresh();showTrash()}catch(e){toast(e.message)}}),button('Delete',()=>purge(item.id,'Permanently delete “'+item.path+'”? This cannot be undone.'),'secondary danger'));panel.append(row)}content.append(panel)
+ else content.append(button('Empty trash',()=>purge('','All '+items.length+' document'+(items.length===1?'':'s')+' in the trash. This cannot be undone.'),'secondary danger'));
+ for(const item of items){const row=el('div','file-row'),info=el('div','file-info');info.append(el('strong','',item.path),el('small','',size(item.size)));row.append(info,button('Restore',async()=>{try{const result=await request('/workspace-api/manage?'+new URLSearchParams({action:'restore',id:item.id}));toast('Restored '+result.path,true);await refresh();showTrash()}catch(e){toast(e.message)}}),button('Delete',()=>purge(item.id,'“'+item.path+'” cannot be brought back after this.'),'secondary danger'));panel.append(row)}content.append(panel)
  }catch(e){toast(e.message)}
 }
 document.addEventListener('DOMContentLoaded',()=>{
- const d=previewDialog();d.addEventListener('close',()=>{if(!d.open){delete d.dataset.moved;cleanupPreview()}});$('#preview-close').onclick=()=>leaveFile();$('#preview-share').onclick=()=>{if(previewFile&&!previewFile.blob)shareFile(previewFile)};$('#manage-cancel').onclick=()=>$('#manage-dialog').close();
- $('#prev-page').onclick=()=>{if(pdfDoc&&pageNumber>1){pageNumber--;paintPage()}};$('#next-page').onclick=()=>{if(pdfDoc&&pageNumber<pdfDoc.numPages){pageNumber++;paintPage()}};
- $('#zoom-out').onclick=()=>{zoomScale=Math.max(.5,zoomScale-.25);paintPage()};$('#zoom-in').onclick=()=>{zoomScale=Math.min(2,zoomScale+.25);paintPage()};
+ const d=previewDialog();d.addEventListener('close',()=>{if(!d.open){delete d.dataset.moved;cleanupPreview()}});$('#preview-close').onclick=()=>leaveFile();$('#manage-cancel').onclick=()=>$('#manage-dialog').close();
+ $('#prev-page').onclick=()=>leaves.go(pageNumber-1);$('#next-page').onclick=()=>leaves.go(pageNumber+1);
+ $('#zoom-out').onclick=()=>leaves.zoom(zoomScale-.25);$('#zoom-in').onclick=()=>leaves.zoom(zoomScale+.25);
 });

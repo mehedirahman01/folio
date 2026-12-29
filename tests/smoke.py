@@ -53,7 +53,7 @@ with sync_playwright() as pw:
  print('Offline reload, IndexedDB persistence and new PDF processing OK',flush=True)
  c.set_offline(False)
  page.locator('.pwa-bottom button[data-view="shared"],.pwa-bottom button[data-view="share"]').click()
- page.get_by_role('heading',name='Share',exact=True).wait_for()
+ page.get_by_role('heading',name='Shared',exact=True).wait_for()
  assert page.get_by_role('button',name='Send a file').is_visible()
  assert not errors,errors
  b.close()

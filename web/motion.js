@@ -1,7 +1,7 @@
 /* Movement between pages, panels and steps, and the swipe back on iPhones. Pages lie on top of each other: going on slides the next one in
    from the right, going back slides it away again. The page that leaves is shown as a picture of itself, so everything else works at once.
    People who asked for less motion get plain changes. */
-const calm=matchMedia('(prefers-reduced-motion: reduce)'),GLIDE='cubic-bezier(.32,.72,0,1)',TABS=['home','library','share','tools','account','scan'];
+const calm=matchMedia('(prefers-reduced-motion: reduce)'),GLIDE='cubic-bezier(.32,.72,0,1)',TABS=['home','library','share','tools','scan'];
 const moves=()=>!calm.matches&&!document.hidden;
 /* The copy needs the styles of the page. They are read as they were written: a browser's own retelling of its rules (cssText) loses some. Until
    they are there, or if they don't take effect, pages just fade. The last rule tells whether everything before it was understood. */
@@ -52,11 +52,12 @@ pageEnters=node=>{
 /* ---- panels: closing moves as well ---- */
 const shutNow=HTMLDialogElement.prototype.close;
 HTMLDialogElement.prototype.close=function(value){
+ if(this===previewDialog()&&reader.on)return reader.leave();
  const pulled=new DOMMatrix(getComputedStyle(this).transform).m42>60;
  if(!this.open||!moves()||swiped||pulled||moving||goingBack&&iOS||this.querySelector('iframe')||this.matches('.office-editor'))return shutNow.call(this,value);
  let still;try{still=stillOf(this,true)}catch{return shutNow.call(this,value)}
- const low=phone.matches&&this.matches('.sheet'),wide=phone.matches&&this.getBoundingClientRect().width>innerWidth-2&&!low;shutNow.call(this,value);still.popover='manual';document.body.append(still);still.showPopover();if(!dressed(still)){still.remove();return}
- const [dim,copy]=parts.get(still),timing={duration:low?360:wide?440:200,easing:low||wide?GLIDE:'ease-in',fill:'both'};dim.animate([{opacity:1},{opacity:0}],timing);const a=copy.animate(low?[{transform:'none'},{transform:'translateY(100%)'}]:wide?[{transform:'none'},{transform:'translateX(100%)'}]:[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.97)'}],timing);a.finished.catch(()=>{}).finally(()=>still.remove())
+ const box=this.getBoundingClientRect(),shape=getComputedStyle(this).clipPath,low=phone.matches&&this.matches('.sheet'),wide=phone.matches&&this.getBoundingClientRect().width>innerWidth-2&&!low;shutNow.call(this,value);still.popover='manual';document.body.append(still);still.showPopover();if(!dressed(still)){still.remove();return}
+ const [dim,copy]=parts.get(still),timing={duration:low?360:wide?440:200,easing:low||wide?GLIDE:'ease-in',fill:'both'};dim.animate([{opacity:1},{opacity:0}],timing);const a=low&&lens.shrink(copy,box,shape)||copy.animate(low?[{transform:'none'},{transform:'translateY(100%)'}]:wide?[{transform:'none'},{transform:'translateX(100%)'}]:[{opacity:1,transform:'none'},{opacity:0,transform:'scale(.97)'}],timing);a.finished.catch(()=>{}).finally(()=>still.remove())
 };
 /* ---- steps inside a tool and the scanner ---- */
 const soften=node=>{if(moves()&&!gliding.length)node.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.2,.8,.3,1)'})};
@@ -73,7 +74,7 @@ const soften=node=>{if(moves()&&!gliding.length)node.animate([{opacity:0,transfo
  const target=()=>{const d=openPanels().at(-1);return d?d.matches('.sheet')||d.getBoundingClientRect().width<innerWidth-2?null:d:page};
  const under=(x,y)=>{if(strip)strip.style.display='none';let n=document.elementFromPoint(x,y);if(strip)strip.style.display='';return n};
  document.addEventListener('touchstart',e=>{
-  if(!swipes||touch||e.touches.length!==1||e.touches[0].clientX>EDGE||depthNow()<1||!phone.matches)return;const node=target();if(!node||!e.cancelable)return;
+  if(!swipes||touch||e.touches.length!==1||e.touches[0].clientX>EDGE||depthNow()<1||!phone.matches)return;const node=target();if(!node||!e.cancelable||node===previewDialog()&&reader.on)return;
   e.preventDefault();const t=e.touches[0];touch={id:t.identifier,x:t.clientX,y:t.clientY,last:t.clientX,lastY:t.clientY,at:e.timeStamp,speed:0,node,on:'',still:null}
  },{passive:false,capture:true});
  const place=x=>{const by=Math.max(0,x-touch.x),w=innerWidth;touch.node.style.transform='translateX('+by+'px)';if(touch.still){touch.still.style.transform='translateX('+(-28+28*by/w)+'%)';shade.style.opacity=String(1-by/w)}};

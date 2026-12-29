@@ -24,7 +24,7 @@ const iconPaths={
  compress:'<path d="M4 4l6 6M4 10h6V4m10 16-6-6m0 6v-6h6"/>',
  split:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M12 3v3m0 3v3m0 3v3m0 2v1"/>',
  undo:'<path d="M4 9h10a5 5 0 0 1 0 10H8M4 9l4-4M4 9l4 4"/>',link:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.500 2"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2.500"/><path d="M11 18.500h2"/>',
- star:'<path d="m12 3.5 2.6 5.4 5.9.8-4.300 4.100 1.050 5.900L12 16.900l-5.250 2.800 1.050-5.900L3.500 9.700l5.900-.8z"/>',download:'<path d="M12 4v11.500m-4-4 4 4 4-4M5 20h14"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.600"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>',
+ minus:'<path d="M5 12h14"/>',star:'<path d="m12 3.5 2.6 5.4 5.9.8-4.300 4.100 1.050 5.900L12 16.900l-5.250 2.800 1.050-5.900L3.500 9.700l5.900-.8z"/>',download:'<path d="M12 4v11.500m-4-4 4 4 4-4M5 20h14"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="2.600"/>',eye:'<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>',
  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>',turn:'<path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/>',corners:'<path d="M6 2v16h16M2 6h16v16"/>',
  image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 18 5-5 4 4 4-6 5 5"/>',
  pen:'<path d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM13 7l4 4"/>',
@@ -50,7 +50,7 @@ const mainTools=tools.filter(t=>!TOOL_ALIAS[t[0]]);
 const groupIcons={'Pages and layout':'organize','Annotate and design':'pen','Convert to PDF':'convert','Convert from PDF':'image','Security and signatures':'lock','Files and repair':'folder'};
 for(const [group,rows] of toolDirectory)for(const [id,name,desc] of rows)tools.push([id,name,desc,groupIcons[group]]);
 /* The pages on the way to this one, for back.js. A swipe already moves the page, so Folio's own movement would come on top. */
-const trail=['home'];let goingBack=false,noteDepth=()=>{},stepNow=()=>{};
+const trail=['home'];let goingBack=false,noteDepth=()=>{},stepNow=()=>{},menuMarks=()=>{};
 function noteTrail(view){const at=trail.indexOf(view);if(at<0)trail.push(view);else trail.length=at+1}
 /* The movement between pages is in motion.js: the page is asked for its picture before it changes, and the new one is shown after. */
 let pageLeaves=()=>{},pageEnters=node=>{},swiped=false;
@@ -98,7 +98,8 @@ function syncCard(){
 }
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function button(label,fn,cls='secondary'){const b=el('button',cls,label);b.onclick=fn;return b}
-function title(title,sub){const h=el('h1','heading',title);content.append(h,el('p','sub',sub))}
+/* The top of a page: the title always sits in the same place. Pages behind another one have an arrow back. */
+function title(title,sub){const top=el('div','page-top');if(trashMode||!TABS.includes(current)){top.classList.add('sub-page');top.append(roundButton('back','Back',()=>trail.length>1||trashMode?stepBack():show('home',true)))}top.append(el('h1','heading',title));content.append(top,el('p','sub',sub))}
 function section(name,action){const d=el('div','section-head');d.append(el('h2','',name));if(action)d.append(action);content.append(d)}
 /* Kept by reference: the message moves into the window on top, and that window may be removed with it. */
 const toastBox=$('#toast');
@@ -121,7 +122,7 @@ function toolFrame(url){
  if(before!=='about:blank'&&framePage!=='about:blank'){frame.contentWindow.location.replace(framePage);return}
  stepNow();const next=/** @type {HTMLIFrameElement} */(frame.cloneNode(false));next.removeAttribute('src');if(framePage!=='about:blank')next.src=framePage;next.addEventListener('load',frameLoaded);frame.replaceWith(next);frame=next
 }
-function show(view,back=false){pageLeaves();noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account & sync',reports:'Reports',share:'Share',send:'Send a file','office-edit':'Edit Office document',modules:'Modules',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share',reports:'account'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
+function show(view,back=false){pageLeaves();noteTrail(view);if(screen.hidden)scrolled[current]=scrollY;if(!back)pageQuery='';leaveOutputs();resetNative();trashMode=false;current=view;pinMode=false;filter='';$('#search').value='';screen.hidden=true;toolFrame('about:blank');content.hidden=false;$('#crumb').textContent={home:'Home',more:'More tools','photo-official':'Official photo','photo-edit':'Edit a photo','photo-background':'Remove background','photo-resize':'Resize a picture',library:'Files',tools:'Tools',scan:'Scan',connect:'Offline & install',account:'Account',reports:'Reports',share:'Shared',send:'Send a file','office-edit':'Edit Office document',modules:'Extra tools',office:'Office to PDF'}[view];document.querySelectorAll('[data-view]').forEach(x=>{const here=x.dataset.view===(({more:'tools',send:'share',reports:'account'})[view]||view);x.classList.toggle('selected',here);if(here)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current')});menuMarks();closeNav();document.documentElement.classList.toggle('swiped-back',goingBack);render();animateView(content);window.scrollTo(0,back?scrolled[view]||0:0);}
 async function openFileTool(f,id,name){try{const r=await fetch('/workspace-api/file?path='+encodeURIComponent(f.path));if(!r.ok)throw Error('Cannot open file');const blob=await r.blob();openTool(id,name,[new File([blob],f.name,{type:extension(f)==='pdf'?'application/pdf':extension(f)==='png'?'image/png':['jpg','jpeg'].includes(extension(f))?'image/jpeg':'application/octet-stream'})])}catch(e){toast(e.message)}}
 /* Edit PDF is two upstream editors behind one switch: marking up pages, and changing the text already there. */
 const editModes=[['edit-pdf','Mark up'],['edit-pdf-text','Change text']];let editFile=null;
@@ -146,7 +147,7 @@ async function switchEdit(id){
  if(file){modes.setAttribute('aria-busy','true');try{
   if(await editTouched()){const go=frame.contentDocument.querySelector(from==='edit-pdf'?'#download-edited-pdf':'#save');if(!go||go.disabled)throw Error('no export');
    const blob=await new Promise((done,fail)=>{const t=setTimeout(()=>fail(Error('no answer')),30000);editCarry=b=>{clearTimeout(t);done(b)};go.click()});file=new File([blob],file.name,{type:'application/pdf'})}
- }catch{editCarry=null;if(active===from&&!confirm('Your changes could not be taken along. Export them first to keep them. Switch anyway?'))return}finally{editCarry=null;modes.removeAttribute('aria-busy')}}
+ }catch{editCarry=null;if(active===from&&!await askFirst('Switch without your changes?','Your changes could not be taken along. Export them first to keep them.','Switch anyway',true,'Stay'))return}finally{editCarry=null;modes.removeAttribute('aria-busy')}}
  if(active===from)openTool(id,'Edit PDF',file?[file]:[])
 }
 for(const [id,label] of editModes)$('#edit-modes').append(button(label,()=>switchEdit(id),''));
@@ -228,7 +229,7 @@ function render(){noteDepth();if(trashMode&&current==='library'&&!filter){showTr
  if(current==='share'){drawShareHome();return}
  if(current==='send'){drawSend();return}
  if(current==='connect'){drawPwaDevice();return}
- if(current==='account'){drawAccount();const settings=deviceSettings();content.append(settings);reportsEntry(settings);return}
+ if(current==='account'){nameAccount();drawAccount();const settings=deviceSettings();content.append(settings);reportsEntry(settings);return}
  if(current==='reports'){drawReports();return}
  if(current==='office-edit'){drawOfficeEditPicker();return}
  if(PHOTO_TOOLS[current]){drawPhotoPicker(PHOTO_TOOLS[current]);return}
@@ -278,12 +279,16 @@ function deviceSettings(){
  const choices=el('div','segmented wide');choices.setAttribute('role','group');choices.setAttribute('aria-label','Appearance');
  const mark=()=>[...choices.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.value===(localStorage.getItem('folio-theme')||''))));
  for(const [value,label] of [['','Automatic'],['light','Light'],['dark','Dark']]){const b=button(label,()=>{setTheme(value);mark()},'');b.dataset.value=value;choices.append(b)}mark();
- const rows=el('div','panel line-rows');for(const [view,name,note,ico] of [['connect','Offline & install','Use Folio without internet, or put it on your home screen','devices'],['modules','Modules','Extra parts such as Office and text recognition','layers']]){const b=button('',()=>show(view),'line-row'),text=el('span');text.append(el('strong','',name),el('small','muted',note));b.append(icon(ico),text,icon('next','ic go'));rows.append(b)}
+ /* Safari doesn't tell a page that less transparency is wanted, so it can be chosen here. */
+ const bars=el('div','segmented wide bars-choice');bars.setAttribute('role','group');bars.setAttribute('aria-label','Floating controls');for(const [value,label] of [['','Glass'],['solid','Solid']]){const b=button(label,()=>{setBars(value);[...bars.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)))},'');b.setAttribute('aria-pressed',String(value===(localStorage.getItem('folio-bars')||'')));bars.append(b)}
+ const rows=el('div','panel line-rows');for(const [view,name,note,ico] of [['connect','Offline & install','Use Folio without internet, or put it on your home screen','devices'],['modules','Extra tools','Extra parts such as Office and text recognition','layers']]){const b=button('',()=>show(view),'line-row'),text=el('span');text.append(el('strong','',name),el('small','muted',note));b.append(icon(ico),text,icon('next','ic go'));rows.append(b)}
  const improve=el('div','panel line-rows');improve.append(reportRow());
- box.append(choices,el('h2','','This device'),rows,el('h2','','Help improve Folio'),improve,el('p','muted version-line','Folio '+FOLIO_VERSION));return box
+ box.append(choices,...(phone.matches?[el('h2','','Floating controls'),bars]:[]),el('h2','','This device'),rows,el('h2','','Help improve Folio'),improve,el('p','muted version-line','Folio '+FOLIO_VERSION));return box
 }
 function updateTheme(){const dark=document.documentElement.classList.contains('dark');$('#theme').replaceChildren(icon(dark?'sun':'moon'),el('span','',dark?'Light mode':'Dark mode'));$('#theme').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
 $('#theme').onclick=()=>setTheme(document.documentElement.classList.contains('dark')?'light':'dark');
 setTheme(localStorage.getItem('folio-theme')||'');
-refresh().then(()=>setTimeout(forgetOldCovers,4000));show('home');arrivals.start();
+function setBars(v){if(v){localStorage.setItem('folio-bars',v);document.documentElement.dataset.bars=v}else{localStorage.removeItem('folio-bars');delete document.documentElement.dataset.bars}}
+setBars(localStorage.getItem('folio-bars')||'');
+refresh().then(()=>setTimeout(forgetOldCovers,4000));show('home');nameAccount();arrivals.start();
 setInterval(()=>{if(screen.hidden&&!document.hidden)refresh()},12000);

@@ -2,6 +2,17 @@
 
 Newest version first.
 
+## Added in v1.20, opening documents and the floating bar
+
+| Test | What was tried | Result |
+|---|---|---|
+| `reading_test.py`, Chromium with an iPhone's name and touch | Opening, scrolling, page overview, two fingers, double tap, pulling down, swiping from the left edge, catching on the way, turning the phone, Office files, "Reduce motion" | Pass |
+| `launch_test.py preview` | An unsaved result can be read, saved and shared; a chosen file that is only looked at has no buttons for saving | Pass |
+| `webkit_office_test.py` and by eye in WebKitGTK | Word, Excel and PowerPoint open; PDFs open, scroll and close | Pass |
+| By eye at 390 px in Chromium, light and dark | Home, files, reading, page number, panels, Word, photo, text, account | Looked right |
+
+Not tried by the developer: a real iPhone or Android phone, above all the left edge, two fingers and how smooth it is. Simulated touch says nothing about that.
+
 ## Added in v1.19.1, a security repair
 
 | Test | What was tried | Result |
@@ -210,7 +221,7 @@ Not tested: a real iPhone, a real Android phone and a real Windows PC. `Folio.ex
 - Not checked: a real Google Drive with two real devices, a full real Drive.
 
 ## Added in v1.9
-- New look in red with serif titles, a floating menu and one main button per screen. Colors are at the top of `web/style.css`; the look is in `web/look.css`.
+- New look in red with serif titles, a floating menu and one main button per screen. Colors are at the top of `web/style.css`.
 - First pages as pictures (`web/covers.js`, database `folio-covers`), new Home, Files, Tools, More tools and Share (`web/pages.js`, `web/connected.js`).
 - One pattern in Folio's own tools: choose, adjust below the page, result in the same place. Bundled tools keep their inside, with Folio's colors and a result panel from below.
 - Lists return to where they were after Back. Files open and close with a movement where the browser supports it.

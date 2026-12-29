@@ -14,7 +14,7 @@ async function reportFile(id){const {contact}=await connectedCall('status');if(!
  openSheet('Report this file',el('p','muted','Is it against the law, or does it break your rights? Write to '+contact+' with this number and say what is wrong. Folio cannot open the file, so your description matters.'),el('p','report-number',id),mail,cloudButton('Copy the number',async()=>{await navigator.clipboard.writeText(id);toast('Copied',true)}),privacyLink())}
 const reportLink=id=>cloudButton('Report this file',()=>reportFile(id),'link');
 async function drawAccount(){
- title('Account & sync','Use Folio locally, or connect your workspace to your own cloud.');
+ title('Account','Folio works without an account. With one you can send files and keep your devices in step.');
  const panel=cloudPanel('Your Folio account','Loading account status…');content.append(panel);
  try{
   const d=await connectedCall('status');if(!panel.isConnected)return;
@@ -31,7 +31,7 @@ async function drawAccount(){
    if(d.privacy)panel.append(privacyLink(d.legal));
    return;
   }
-  panel.append(el('strong','',d.user.email),el('p','muted','You stay signed in on this device until you sign out.'),cloudButton('Switch account',()=>leaveSheet('Switch account',d.sync,async()=>{if(d.google){const r=await connectedCall('google-start');location.assign(r.url)}else{await connectedCall('signout');render()}})),cloudButton('Sign out',()=>leaveSheet('Sign out',d.sync,async()=>{await connectedCall('signout');render()})),cloudButton('Delete account',async()=>{if(!await beforeLeavingDrive()||!confirm('Delete your Folio account for good? This removes your username, devices, transfers and Google Drive connection. Files in this browser and in your Google Drive stay.'))return;await connectedCall('delete-account');toast('Account deleted',true);render()}));if(d.privacy)panel.append(privacyLink(d.legal));
+  panel.append(el('strong','',d.user.email),el('p','muted','You stay signed in on this device until you sign out.'),cloudButton('Switch account',()=>leaveSheet('Switch account',d.sync,async()=>{if(d.google){const r=await connectedCall('google-start');location.assign(r.url)}else{await connectedCall('signout');render()}})),cloudButton('Sign out',()=>leaveSheet('Sign out',d.sync,async()=>{await connectedCall('signout');render()})),cloudButton('Delete account',async()=>{if(!await beforeLeavingDrive()||!await askFirst('Delete your Folio account?','This removes your username, devices, transfers and Google Drive connection for good. Files on this device and in your Google Drive stay.','Delete account',true))return;await connectedCall('delete-account');toast('Account deleted',true);render()}));if(d.privacy)panel.append(privacyLink(d.legal));
   const handle=el('span','','…'),named=el('p','account-name'),rename=button('Change',()=>usernameSheet(handle.textContent.slice(1),()=>render()),'link');rename.hidden=true;named.append(el('span','muted','Username '),handle,rename);panel.children[1].after(named);
   try{const info=await connectedCall('account-info');if(!panel.isConnected)return;handle.textContent=info.handle?'@'+info.handle:'not chosen yet';rename.hidden=!info.handle;if(!info.handle)askUsername();$('#device-settings').before(devicesPanel(info))}catch(e){panel.append(el('p','muted',e.message))}
   const drive=cloudPanel('Google Drive','Keep your Folio files in a “Folio” folder in your own Google Drive, and get them on every device where you are signed in.');$('#device-settings').before(drive);
@@ -48,7 +48,7 @@ async function drawAccount(){
   if(d.sync){const list=el('div','line-list');list.append(lineRow(d.mode==='chosen'?'phone':'cloud','Which files sync',d.mode==='chosen'?'Only the ones I choose':'All files',()=>changeSyncMode(d.mode,()=>{if(panel.isConnected)render()})));controls.append(list)}
   if(d.sync)actions.append(cloudButton('Sync now',run,'primary'),driveLink,cloudButton('Turn off sync',async()=>{if(!await beforeLeavingDrive())return;await connectedCall('sync-disable');render()}));
   else actions.append(cloudButton('Turn on sync',()=>startSync(()=>{if(panel.isConnected)render()}),'primary'));
-  actions.append(cloudButton('Disconnect Drive',async()=>{if(!await beforeLeavingDrive()||!confirm('Disconnect Google Drive from your Folio account? The files here and in your Drive stay.'))return;await connectedCall('drive-disconnect');render()}));
+  actions.append(cloudButton('Disconnect Drive',async()=>{if(!await beforeLeavingDrive()||!await askFirst('Disconnect Google Drive?','The files here and in your Drive stay.','Disconnect'))return;await connectedCall('drive-disconnect');render()}));
   const more=el('details','native-more');more.append(el('summary','','How sync works'),el('p','muted','Folio syncs when you open it, a few seconds after a change, and every minute while it is open. Edits, new names and deletions reach every device. Deleted files go to the trash in Folio and in Drive, where Google keeps them for 30 days. If you edit a file on two devices, both versions stay. For each file or folder you can choose “Only on this device” or “Only in Drive”. Files you add to the Drive folder yourself do not appear in Folio, because it can only see files it put there.'));
   controls.prepend(line,space);controls.append(actions,more);await check();
  }catch(e){if(panel.isConnected)panel.replaceChildren(el('p','muted',e.message))}
@@ -58,7 +58,7 @@ function devicesPanel(info){
  for(const d of info.devices){
   const row=el('div','cloud-transfer-row'),text=el('div'),acts=el('div','buttons');text.append(el('strong','',d.label),el('p','muted',d.here?'This device':(!d.ready?'Has not opened the new Folio yet':d.trusted?'Confirmed':'Not confirmed')+' · last used '+new Date(d.last_seen).toLocaleDateString()));
   if(!d.here&&d.ready&&!d.trusted)acts.append(cloudButton('Confirm',()=>compareSheet({title:'Confirm '+d.label,note:'Open Account on the other device and tap Confirm there too. Both show the same numbers if everything is right.',load:()=>connectedCall('device-code',{id:d.id}),save:qr=>connectedCall('device-confirmed',{id:d.id,qr}),done:()=>{toast('Device confirmed',true);if(current==='account')render()}}),'primary'));
-  if(!d.here)acts.append(cloudButton('Remove',async()=>{if(!confirm('Remove '+d.label+'? New files are no longer encrypted for it, and Folio signs out there when it is next opened. Files it already has stay on it. If the device was lost or stolen, also sign it out in your Google account.'))return;await connectedCall('device-remove',{id:d.id});toast('Device removed',true);render()}));
+  if(!d.here)acts.append(cloudButton('Remove',async()=>{if(!await askFirst('Remove '+d.label+'?','New files are no longer encrypted for it, and Folio signs out there when it is next opened. Files it already has stay on it. If the device was lost or stolen, also sign it out in your Google account.','Remove',true))return;await connectedCall('device-remove',{id:d.id});toast('Device removed',true);render()}));
   row.append(text,acts);panel.append(row)}
  if(many)panel.append(el('p','muted','If you see a device you do not know, remove it and change the password of your Google account.'));return panel
 }
@@ -181,7 +181,7 @@ function drawSend(){
 }
 /* The Share page: what arrived, what you gave away, and one button to send something. */
 function drawShareHome(){
- const send=button('',chooseToSend,'primary pill');send.append(icon('share'),'Send a file');pageTitle('Share',send);
+ const send=button('',chooseToSend,'primary pill');send.append(icon('share'),'Send a file');pageTitle('Shared',send);
  const inbox=el('div'),sent=el('div'),sealed=el('div'),drive=el('div'),compareRow=el('div','line-list');compareRow.hidden=true;compareRow.append(lineRow('user','Compare codes','To be sure that you and another person are really connected',compareWith));content.append(el('h2','list-title','Received'),inbox,el('h2','list-title','Shared by you'),sent,sealed,drive,compareRow);
  const note=(box,text)=>box.replaceChildren(el('p','muted',text));note(inbox,'Checking…');
  const line=(name,text,...buttons)=>{const row=el('div','cloud-transfer-row'),info=el('div'),acts=el('div','buttons');info.append(nameLine(name),el('p','muted',text));acts.append(...buttons);row.append(info,acts);return row};
@@ -191,7 +191,7 @@ function drawShareHome(){
   for(const t of data){const mine=t.direction==='sent',expired=Date.parse(t.expires_at)<Date.now(),buttons=[];
    if(!expired&&!mine&&['ready','received'].includes(t.status))buttons.push(cloudButton('Save copy',()=>take(t),'primary'));
    if(!expired&&!mine&&t.status==='ready')buttons.push(cloudButton('Decline',async()=>{await connectedCall('decline',{id:t.id});await transfers()}));
-   if(mine&&t.status!=='cancelled')buttons.push(cloudButton('Revoke',async()=>{if(!confirm('Revoke future access? Downloaded copies cannot be recalled.'))return;await connectedCall('cancel',{id:t.id});await transfers()}));
+   if(mine&&t.status!=='cancelled')buttons.push(cloudButton('Revoke',async()=>{if(!await askFirst('Take this file back?','It can no longer be opened from now on. Copies that were already downloaded cannot be recalled.','Take back',true))return;await connectedCall('cancel',{id:t.id});await transfers()}));
    if(!expired&&!mine)buttons.push(reportLink(t.id));
    const row=line(t.file_name,(mine?'To ':'From ')+'@'+(t.peer||'unknown')+' · '+(expired?'expired':t.status)+' · '+(t.sealed?'about ':'')+size(t.file_size),...buttons);if(!mine&&!expired&&t.status==='ready'&&fresh.has(t.id))row.classList.add('is-new');(mine?sent:inbox).append(row)}
   arrivals.shown(data);
@@ -199,11 +199,11 @@ function drawShareHome(){
  }
  async function sealedOnes(){
   const list=await connectedCall('links');if(!sealed.isConnected)return;sealed.replaceChildren();
-  for(const l of list)sealed.append(line(l.note?.name||'Encrypted link','Encrypted link'+(l.note?.locked?' with password':'')+' · opened '+l.opened+' of '+l.max_opened+' times · until '+new Date(l.expires_at).toLocaleString([],{dateStyle:'short',timeStyle:'short'}),...(l.note?[copyButton(l.note.url)]:[]),cloudButton('Revoke',async()=>{if(!confirm('Revoke this link? The encrypted file is deleted. Copies that were already opened cannot be recalled.'))return;await connectedCall('link-cancel',{id:l.id});await sealedOnes()})));nothing()
+  for(const l of list)sealed.append(line(l.note?.name||'Encrypted link','Encrypted link'+(l.note?.locked?' with password':'')+' · opened '+l.opened+' of '+l.max_opened+' times · until '+new Date(l.expires_at).toLocaleString([],{dateStyle:'short',timeStyle:'short'}),...(l.note?[copyButton(l.note.url)]:[]),cloudButton('Revoke',async()=>{if(!await askFirst('Turn this link off?','The encrypted file is deleted. Copies that were already opened cannot be recalled.','Turn off',true))return;await connectedCall('link-cancel',{id:l.id});await sealedOnes()})));nothing()
  }
  async function links(){
   const s=await connectedCall('drive-status');if(!drive.isConnected||!s.connected)return;const files=await connectedCall('drive-shared');if(!drive.isConnected)return;drive.replaceChildren();
-  for(const f of files)drive.append(line(f.name,'Google Drive link, Google can open it · '+size(Number(f.size))+' · '+new Date(f.createdTime).toLocaleDateString(),cloudButton('Copy link',async()=>{await navigator.clipboard.writeText(cloudURL(f.webViewLink,new URL(f.webViewLink).hostname));toast('Link copied',true)}),cloudButton('Stop sharing',async()=>{if(!confirm('Stop sharing '+f.name+'? The link stops working and the copy moves to the trash in your Drive.'))return;await connectedCall('drive-unshare',{id:f.id});await links()})));nothing()
+  for(const f of files)drive.append(line(f.name,'Google Drive link, Google can open it · '+size(Number(f.size))+' · '+new Date(f.createdTime).toLocaleDateString(),cloudButton('Copy link',async()=>{await navigator.clipboard.writeText(cloudURL(f.webViewLink,new URL(f.webViewLink).hostname));toast('Link copied',true)}),cloudButton('Stop sharing',async()=>{if(!await askFirst('Stop sharing?','The link to “'+f.name+'” stops working and the copy moves to the trash in your Drive.','Stop sharing',true))return;await connectedCall('drive-unshare',{id:f.id});await links()})));nothing()
  }
  function nothing(){sent.querySelector('.none')?.remove();if(!sent.childElementCount&&!sealed.childElementCount&&!drive.childElementCount)sent.append(el('p','muted none','Nothing shared yet.'))}
  (async()=>{

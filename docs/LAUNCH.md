@@ -13,7 +13,7 @@ Then check, on each device:
 2. iPhone: Safari > Share > Add to Home Screen. Mac or Windows: the install icon in Chrome or Edge.
 3. Offline & install > Download for offline use. Turn on airplane mode, reopen Folio, and merge two PDFs.
 4. Scan & import: photograph a page with "Take a photo". Folio should find its edges, flatten it and remove shadows.
-5. Modules > Office conversion, then convert one Word file. This is the heaviest test for an iPhone.
+5. Extra tools > Office conversion, then convert one Word file. This is the heaviest test for an iPhone.
 
 ## 2. Accounts and private sharing (Supabase, free)
 

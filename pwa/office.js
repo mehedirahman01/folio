@@ -38,7 +38,7 @@ async function browserOfficeModel(item){
 }
 async function browserOfficePreview(item){
  const ext=filename(item.path).split('.').pop().toLowerCase();
- if(['txt','csv'].includes(ext)){if(item.blob.size>5*1024*1024)throw Error('Text preview exceeds limit');return {note:'Text preview · original bytes unchanged',sections:[{title:'Text',lines:(await item.blob.text()).split(/\r?\n/).slice(0,1000)}]}}
+ if(['txt','csv'].includes(ext)){if(item.blob.size>5*1024*1024)throw Error('Text preview exceeds limit');return {note:'A quick look at the text. The file stays as it is.',sections:[{title:'Text',lines:(await item.blob.text()).split(/\r?\n/).slice(0,1000)}]}}
  if(SHEET_TYPES.has(ext)){const book=await openWorkbook(item.blob),sections=[];for(const s of book.sheets.slice(0,50)){const data=await readSheet(book,s,200);sections.push({title:s.name,rows:data.rows.map(r=>[...r.cells.values()].map(c=>c.text))})}return {note:'Table preview.',sections}}
  const m=await browserOfficeModel(item);return {note:'Quick look at the text. Tap Edit to see the whole document.',sections:m.sections}
 }
