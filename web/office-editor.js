@@ -34,6 +34,9 @@ async function openOfficeEditor(file,isNew='',cover=null,write=false){
  const ext=isNew||extension(file),d=el('dialog','office-editor'),head=el('header'),status=el('span','muted'),name=el('strong','',file.name),frame=el('iframe'),wait=/** @type {any} */(el('div','office-wait'));
  /* New documents start from Folio's own empty files (tools/blank_documents.py): the editor's are Chinese. Its empty sheet is fine. */
  const blank=isNew==='docx'||isNew==='pptx'?'/workspace/blank/'+(/^de/i.test(navigator.language)?'de':'en')+'.'+isNew:'';
+ // Blank files have no paper preview. Keep the opening screen until the phone tools are ready.
+ const phoneDraft=!!isNew&&smallScreen.matches;
+ let offerFull;
  const own=!isNew&&OFFICE_SAVE_AS[ext].toLowerCase()===ext;
  let bar=null,target=own?file.path:'',saves=0,made=!own,settled=!isNew,hand=false,dirty=false,opened=false,saving=null,timer=0,serial=0,closed=false,took=0;const waiting=new Map();
  if(target)heldPaths.add(target); // Sync waits until the editor is closed.
@@ -59,7 +62,11 @@ async function openOfficeEditor(file,isNew='',cover=null,write=false){
  const listen=e=>{
   if(e.source!==frame.contentWindow||e.origin!==location.origin)return;const {id,type,payload={}}=e.data||{};
   if(type==='document:ready'&&!opened&&(!isNew||blank))load();
-  else if(type==='document:opened'){opened=true;if(cover)setTimeout(uncover,20000);else wait.remove();d.dataset.opened='';say(rest());shareButton.disabled=false;addBar();answer(id,true,payload)}
+  else if(type==='document:opened'){opened=true;
+   if(phoneDraft){
+    offerFull??=setTimeout(()=>{if(!closed&&!bar&&wait.isConnected)wait.append(button('Show full editor',uncover,'secondary'))},20000)
+   }else if(cover)setTimeout(uncover,20000);else wait.remove();
+   d.dataset.opened='';say(rest());shareButton.disabled=false;addBar();answer(id,true,payload)}
   else if(type==='document:saved'||type==='document:state')answer(id,true,payload);
   else if(type==='document:dirty-changed'){dirty=!!payload.dirty;if(dirty){say('Not saved yet');later()}else if(!saving)say(rest())}
   else if(type==='document:save-requested')keep();
@@ -68,8 +75,8 @@ async function openOfficeEditor(file,isNew='',cover=null,write=false){
  /* The file counts as opened before the editor takes commands, on a slow phone by more than 15 seconds. Giving up would leave the computer's screen there. */
  function addBar(){if(closed||bar||!officeCommands[OFFICE_SAVE_AS[ext]])return;bar=officeBar(frame,OFFICE_SAVE_AS[ext],d,write||!!isNew);if(bar){d.append(bar);whenShown()}else setTimeout(addBar,250)}
  /* The editor calls itself open before it shows the document, and for a moment it is still the computer's screen. The paper stays until both are over. */
- function uncover(){if(wait.isConnected&&!wait.leaving){wait.leaving=true;wait.animate({opacity:[1,0]},{duration:calm.matches?1:220,fill:'forwards'}).finished.finally(()=>wait.remove())}}
- function whenShown(tries=0){if(closed||!cover)return;const busy=[...frames(frame.contentWindow)].some(w=>{try{return [...w.document.querySelectorAll('.asc-loadmask,.loadmask,#loading-mask')].some(n=>n.checkVisibility())}catch{return false}});if(busy&&tries<80)setTimeout(()=>whenShown(tries+1),200);else setTimeout(uncover,150)}
+ function uncover(){clearTimeout(offerFull);if(wait.isConnected&&!wait.leaving){wait.leaving=true;wait.animate({opacity:[1,0]},{duration:calm.matches?1:220,fill:'forwards'}).finished.finally(()=>wait.remove())}}
+ function whenShown(tries=0){if(closed||!wait.isConnected)return;const busy=[...frames(frame.contentWindow)].some(w=>{try{return [...w.document.querySelectorAll('.asc-loadmask,.loadmask,#loading-mask')].some(n=>n.checkVisibility())}catch{return false}});if(busy&&tries<80)setTimeout(()=>whenShown(tries+1),200);else setTimeout(uncover,150)}
  function* frames(w){yield w;for(let i=0;i<w.length;i++)yield* frames(w[i])}
  let loading=false;async function load(){if(loading)return;loading=true;try{const buffer=await (blank?await fetch(blank):await fileBlob(file)).arrayBuffer();if(/^(doc|xls|ppt)x$/.test(ext)&&!['504b','d0cf'].includes([...new Uint8Array(buffer,0,Math.min(2,buffer.byteLength))].map(x=>x.toString(16).padStart(2,'0')).join('')))throw Error('This file is damaged and cannot be opened.');await send('document:open-buffer',{fileName:file.name,buffer,readonly:false},[buffer])}catch(e){if(!opened&&!closed)wait.replaceChildren(el('p','',e.message),button('Close',()=>shut(true),'primary'))}}
  async function shut(force=false){
@@ -77,7 +84,7 @@ async function openOfficeEditor(file,isNew='',cover=null,write=false){
   if(!force&&opened&&!dirty){await new Promise(r=>setTimeout(r,250));dirty=dirty||await Promise.race([send('document:get-state').then(s=>!!s.dirty,()=>false),new Promise(r=>setTimeout(()=>r(false),3000))])}
   if(!force&&opened&&!settled&&(dirty||target)){const answer=await settle(true);if(!answer)return;force=answer==='discarded'}
   if(!force&&opened&&(dirty||saving)){try{await save(true)}catch{if(!await askFirst('Close without your last changes?','They could not be saved. Stay to try again or to save a copy.','Close anyway',true,'Stay'))return}}
-  closed=true;if(saves&&settled&&!force)goodbye();bar?._stop();heldPaths.delete(target);touched(500);clearTimeout(timer);freeZoom();window.removeEventListener('message',listen);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);frame.contentWindow.location.replace('about:blank');d.close();d.remove();if(target)refresh()
+  closed=true;clearTimeout(offerFull);if(saves&&settled&&!force)goodbye();bar?._stop();heldPaths.delete(target);touched(500);clearTimeout(timer);freeZoom();window.removeEventListener('message',listen);window.removeEventListener('beforeunload',leaving);document.removeEventListener('visibilitychange',hidden);frame.contentWindow.location.replace('about:blank');d.close();d.remove();if(target)refresh()
  }
  /* A new document is a draft until it was saved once: then it gets its name, or is thrown away. Until that, autosave keeps the draft in case the phone closes Folio. */
  function settle(leaving=false){return new Promise(resolve=>{
@@ -103,6 +110,7 @@ async function openOfficeEditor(file,isNew='',cover=null,write=false){
  const saveButton=button('Save',keep,'primary'),shareButton=button('Share',async()=>{try{if(!settled&&!await settle())return;if(dirty||saving)await save(true);const path=target||file.path,f=await localFile(path);shareDocument(f.blob,filename(path),path)}catch{}},'secondary');saveButton.disabled=shareButton.disabled=true;saveButton.classList.add('office-save');face();shareButton.classList.add('office-share');d._share=()=>shareButton.onclick();d._save=save;d._path=()=>target||file.path;
  const title=el('div','office-title');title.append(name,status);head.append(backButton(()=>shut(),'secondary'),title,shareButton,saveButton);
  wait.append(el('p','','Opening the editor…'),el('p','muted','The first time takes longer: about 45 MB are downloaded and kept on this device.'));
+ if(phoneDraft)d.classList.add('phone-draft');
  if(cover){d.classList.add('has-cover');wait.prepend(cover)}
  d.setAttribute('aria-label','Office editor');frame.title='Office editor';d.append(head,frame,wait);d.addEventListener('cancel',e=>{e.preventDefault();shut()});
  window.addEventListener('message',listen);window.addEventListener('beforeunload',leaving);document.addEventListener('visibilitychange',hidden);

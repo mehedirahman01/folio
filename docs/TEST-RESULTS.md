@@ -2,6 +2,13 @@
 
 Newest version first.
 
+## Added in v1.21.1
+
+- Chromium phone viewport, blank Word, Excel and PowerPoint. Verified the PC ribbon stays covered until Folio hides it.
+- Existing desktop new-document and slow-phone editor tests passed.
+- Real iPhone confirmation remains pending.
+
+
 ## Added in v1.21, Office on phones with five buttons
 
 | Test | What was tried | Result |

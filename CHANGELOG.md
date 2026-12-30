@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.21.1
+
+Blank Office documents on phones wait for Folio’s controls before showing the page.
+
+- Word, Excel and PowerPoint keep the desktop ribbon covered while the phone controls load.
+- If the phone controls cannot start, the full editor is available by choice after 20 seconds.
+
 ## 1.21
 
 Word, Excel and PowerPoint on phones have one bar with five buttons, and nothing is hidden in the menus of a computer.

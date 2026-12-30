@@ -353,6 +353,32 @@ def phone(pw):
     if os.environ.get('FOLIO_SHOTS'): a.page.screenshot(path=os.environ['FOLIO_SHOTS'] + '/office-phone.png')
     a.page.wait_for_timeout(1200); a.page.locator('.office-bar').get_by_role('button', name='Edit', exact=True).tap(); a.page.wait_for_timeout(400); a.page.keyboard.press('Control+End'); a.page.keyboard.type('HALLO'); expect(a.page.locator('.office-title span')).to_have_text('Saved automatically', timeout=25000); assert 'HALLO' in text(a.get('a.docx'), 'word/document.xml')
     a.page.keyboard.type(' WELT'); a.back(); assert 'HALLO WELT' in text(a.get('a.docx'), 'word/document.xml'); assert a.page.evaluate(view) == before; a.done()
+def blankbar(pw):
+    """Keep the phone opening screen up until the real toolbar has replaced the desktop menus."""
+    a = App(pw, phone=True)
+    a.page.evaluate("""()=>{
+      const inside=editorInside;
+      editorInside=(...args)=>window.delayBar?null:inside(...args);
+    }""")
+    for ext in ('docx', 'xlsx', 'pptx'):
+        a.page.evaluate('ext=>{window.delayBar=true;newOfficeDocument(ext)}', ext)
+        a.ready()
+        wait = a.page.locator('.office-wait')
+        ribbon = a.inner().locator('#toolbar')
+        expect(ribbon).to_be_visible()  # The underlying editor has already drawn the PC menus.
+        assert wait.is_visible(), ext
+        assert a.page.evaluate("""()=>{
+          const frame=document.querySelector('.office-editor iframe').getBoundingClientRect();
+          return [frame.top+1,frame.top+48,frame.bottom-2].every(y=>document.elementFromPoint(frame.left+30,y)?.closest('.office-wait'))
+        }"""), ext
+        a.page.evaluate('window.delayBar=false')
+        a.page.locator('.office-editor[data-short] .office-bar').wait_for()
+        wait.wait_for(state='detached')
+        expect(ribbon).to_be_hidden()
+        assert a.inner().locator('html.folio-simple').count() == 1, ext
+        a.back()
+    a.done()
+
 def slow(pw):
     """A slow phone: the editor takes commands only long after the file has opened. The phone screen still appears."""
     a = App(pw, phone=True); a.put('a.docx', sample('docx')); a.page.evaluate("()=>{const real=editorInside,wait=setTimeout;window.asked=0;editorInside=(...x)=>++asked<=100?null:real(...x);window.setTimeout=(f,ms,...x)=>wait(f,ms===250?20:ms,...x)}")
@@ -360,4 +386,4 @@ def slow(pw):
 
 if __name__ == '__main__':
     with sync_playwright() as pw:
-        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'onefile', 'broken', 'western', 'phone', 'slow', 'reading', 'toolbar', 'insert', 'find', 'review', 'paper', 'sheetbar', 'sheets', 'sheetmore', 'slidebar', 'deck', 'talk', 'focus', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)
+        for name in sys.argv[1:] or ['word', 'excel', 'slides', 'new', 'offline', 'early', 'onefile', 'broken', 'western', 'phone', 'slow', 'blankbar', 'reading', 'toolbar', 'insert', 'find', 'review', 'paper', 'sheetbar', 'sheets', 'sheetmore', 'slidebar', 'deck', 'talk', 'focus', 'keyboard', 'turn', 'export']: globals()[name](pw); print(name, 'passed', flush=True)
